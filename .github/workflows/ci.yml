@@ -10,14 +10,19 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-permissions: {}
+# checkout 检出需要 contents: read，其余权限保持为空（最小化）。
+permissions:
+  contents: read
+
+# 注意：本仓库对象格式为 SHA-256。actions/checkout 需 v6.0.3+（v4 会先 git init 一个 SHA-1
+# 空仓库，fetch 时报 "mismatched algorithms"）；v4 基于的 node20 运行时也已被 GitHub 移除。
 
 jobs:
   frontend:
     name: 前端（类型 / lint / 测试 / 构建）
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,7 +44,7 @@ jobs:
     name: Rust（格式 / clippy / 测试 / 契约样例）
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -55,7 +60,7 @@ jobs:
     name: Rust 依赖审计
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       # cargo-audit 要联网拉取 RustSec 的安全公告库（托管在 GitHub 上）。
       - run: cargo install cargo-audit --locked
@@ -66,7 +71,7 @@ jobs:
     runs-on: windows-latest
     needs: [frontend, rust, audit]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
