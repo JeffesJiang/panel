@@ -1,0 +1,15 @@
+[package]
+name = "hal-core"
+description = "SpecPanel 硬件抽象层：数据契约、提供者 trait、纯函数解析器与契约检查"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

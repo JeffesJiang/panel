@@ -1,0 +1,208 @@
+//! 在真机上验证 Windows 提供者：输出必须通过契约检查，读到的值必须合理。
+//!
+//! 契约检查本身是否有效，由 `hal-core` 的契约测试保证；这里只跑同一个 [`check_snapshot`]。
+
+use hal_core::contract::{check_snapshot, snapshot_counts};
+use hal_core::field::FieldError;
+use hal_core::provider::{HardwareProvider, ModuleData, ModuleId};
+use hal_windows::WindowsProvider;
+
+fn scan(module: ModuleId) -> ModuleData {
+    WindowsProvider
+        .scan(module)
+        .expect("在本机上扫描不应出现提供者级失败")
+        .data
+}
+
+#[test]
+fn real_provider_conforms_to_contract() {
+    for module in ModuleId::ALL {
+        let snapshot = WindowsProvider.scan(*module).unwrap();
+        let violations = check_snapshot(&snapshot);
+        assert!(violations.is_empty(), "{module}: {violations:?}");
+    }
+}
+
+#[test]
+fn coverage_report() {
+    // 把本机的字段覆盖率打印出来，用 `cargo test -p hal-windows -- --nocapture` 查看。
+    for module in ModuleId::ALL {
+        let snapshot = WindowsProvider.scan(*module).unwrap();
+        let counts = snapshot_counts(&snapshot);
+        println!(
+            "{module}: {counts:?} 覆盖率 {:.0}%",
+            counts.coverage() * 100.0
+        );
+    }
+}
+
+#[test]
+fn os_values_are_plausible() {
+    let ModuleData::Os(os) = scan(ModuleId::Os) else {
+        unreachable!()
+    };
+    println!("os: {os:?}");
+    let build = os.build.value.as_deref().expect("本机应能读到内部版本号");
+    assert!(
+        build.split('.').all(|part| part.parse::<u32>().is_ok()),
+        "内部版本号应由数字组成：{build}"
+    );
+    assert!(
+        !os.arch.value.as_deref().unwrap_or_default().is_empty(),
+        "本机应能读到系统架构"
+    );
+    assert_eq!(os.device_name.error, None, "本机应能读到设备名");
+    assert_eq!(os.user_name.error, None, "本机应能读到用户名");
+}
+
+#[test]
+fn cpu_values_are_plausible() {
+    let ModuleData::Cpu(cpu) = scan(ModuleId::Cpu) else {
+        unreachable!()
+    };
+    println!("cpu: {cpu:?}");
+    let logical = cpu
+        .logical_processors
+        .value
+        .expect("本机应能读到逻辑处理器数");
+    let physical = cpu.physical_cores.value.expect("本机应能读到物理核心数");
+    assert!(logical >= 1);
+    assert!(
+        (1..=logical).contains(&physical),
+        "物理核心数 {physical} 应不超过逻辑处理器数 {logical}"
+    );
+    assert!(
+        !cpu.model.value.as_deref().unwrap_or_default().is_empty(),
+        "本机应能读到处理器型号"
+    );
+}
+
+#[test]
+fn memory_values_are_plausible() {
+    let ModuleData::Memory(memory) = scan(ModuleId::Memory) else {
+        unreachable!()
+    };
+    println!("memory: {memory:?}");
+    let total = memory
+        .total_physical
+        .value
+        .expect("本机应能读到物理内存总量");
+    let available = memory
+        .available_physical
+        .value
+        .expect("本机应能读到可用内存");
+    assert!(total > 0);
+    assert!(available <= total);
+}
+
+#[test]
+fn gpu_values_are_plausible() {
+    let ModuleData::Gpu(adapters) = scan(ModuleId::Gpu) else {
+        unreachable!()
+    };
+    println!("gpu: {adapters:?}");
+    assert!(!adapters.is_empty(), "本机应至少有一块显卡");
+    for adapter in &adapters {
+        let model = adapter.model.value.as_deref().unwrap_or_default();
+        assert!(!model.is_empty(), "应能读到显卡型号");
+        assert!(
+            !model.contains("Basic Render"),
+            "不应列出软件渲染器：{model}"
+        );
+        let id = adapter
+            .device_id
+            .value
+            .as_deref()
+            .expect("应能读到 PCI 设备标识");
+        assert!(
+            id.len() == 9 && id.as_bytes()[4] == b':',
+            "PCI 标识应为 VID:PID 的形式：{id}"
+        );
+    }
+}
+
+#[test]
+fn motherboard_values_are_plausible() {
+    let ModuleData::Motherboard(board) = scan(ModuleId::Motherboard) else {
+        unreachable!()
+    };
+    // 序列号是敏感信息，不打印；其余字段打印出来方便人工核对。
+    for (name, field) in [
+        ("manufacturer", &board.manufacturer),
+        ("model", &board.model),
+        ("version", &board.version),
+        ("bios_vendor", &board.bios_vendor),
+        ("bios_version", &board.bios_version),
+        ("bios_date", &board.bios_date),
+        ("firmware_type", &board.firmware_type),
+    ] {
+        println!(
+            "motherboard {name}: value={:?} error={:?}",
+            field.value, field.error
+        );
+    }
+    println!(
+        "motherboard serial_number: {}, error={:?}",
+        if board.serial_number.value.is_some() {
+            "<已读到>"
+        } else {
+            "<没有值>"
+        },
+        board.serial_number.error
+    );
+    println!("motherboard secure_boot: {:?}", board.secure_boot);
+
+    // 标准用户就能读固件表，所以表里的字段不应出现「不可用」。
+    for (name, error) in [
+        ("manufacturer", board.manufacturer.error),
+        ("model", board.model.error),
+        ("version", board.version.error),
+        ("serial_number", board.serial_number.error),
+        ("bios_vendor", board.bios_vendor.error),
+        ("bios_version", board.bios_version.error),
+        ("bios_date", board.bios_date.error),
+    ] {
+        assert_ne!(
+            error,
+            Some(FieldError::Unavailable),
+            "{name}: 标准用户应能读到固件表"
+        );
+    }
+    assert!(
+        !board
+            .manufacturer
+            .value
+            .as_deref()
+            .unwrap_or_default()
+            .is_empty()
+            || board.manufacturer.error == Some(FieldError::Unknown),
+        "厂商要么读到值，要么是固件没填"
+    );
+    assert!(
+        matches!(
+            board.firmware_type.value.as_deref(),
+            Some("UEFI") | Some("Legacy BIOS")
+        ),
+        "本机应能读到固件类型"
+    );
+    if board.firmware_type.value.as_deref() == Some("UEFI") {
+        assert_eq!(
+            board.secure_boot.error, None,
+            "UEFI 机器应能读到安全启动状态"
+        );
+    } else {
+        assert_eq!(board.secure_boot.error, Some(FieldError::NotSupported));
+    }
+}
+
+#[test]
+fn fields_that_need_a_driver_are_reported_as_not_implemented() {
+    let ModuleData::Cpu(cpu) = scan(ModuleId::Cpu) else {
+        unreachable!()
+    };
+    let ModuleData::Memory(memory) = scan(ModuleId::Memory) else {
+        unreachable!()
+    };
+    assert_eq!(cpu.package_power.error, Some(FieldError::NotImplemented));
+    assert_eq!(memory.timing.error, Some(FieldError::NotImplemented));
+}

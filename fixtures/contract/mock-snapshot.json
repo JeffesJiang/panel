@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 3,
+  "provider": "mock",
+  "modules": {
+    "cpu": {
+      "scannedAt": 1733000000000,
+      "module": "cpu",
+      "data": {
+        "model": {
+          "value": "AMD Ryzen 7 9800X3D 8-Core Processor",
+          "unit": "none",
+          "source": "cpuid",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "physicalCores": {
+          "value": 8,
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "logicalProcessors": {
+          "value": 16,
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "packagePower": {
+          "value": null,
+          "unit": "watt",
+          "source": "ring0",
+          "confidence": "exact",
+          "error": "notImplemented",
+          "privilege": "adminPlusRing0",
+          "sensitive": false
+        }
+      }
+    },
+    "gpu": {
+      "scannedAt": 1733000000000,
+      "module": "gpu",
+      "data": [
+        {
+          "model": {
+            "value": "NVIDIA GeForce RTX 4070",
+            "unit": "none",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "vendor": {
+            "value": "NVIDIA",
+            "unit": "none",
+            "source": "staticDb",
+            "confidence": "derived",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "deviceId": {
+            "value": "10DE:2786",
+            "unit": "none",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "dedicatedMemory": {
+            "value": 12884901888,
+            "unit": "byte",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "sharedMemory": {
+            "value": 17017936896,
+            "unit": "byte",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          }
+        }
+      ]
+    },
+    "memory": {
+      "scannedAt": 1733000000000,
+      "module": "memory",
+      "data": {
+        "totalPhysical": {
+          "value": 34359738368,
+          "unit": "byte",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "availablePhysical": {
+          "value": 18874368000,
+          "unit": "byte",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "timing": {
+          "value": null,
+          "unit": "none",
+          "source": "ring0",
+          "confidence": "derived",
+          "error": "notImplemented",
+          "privilege": "adminPlusRing0",
+          "sensitive": false
+        }
+      }
+    },
+    "motherboard": {
+      "scannedAt": 1733000000000,
+      "module": "motherboard",
+      "data": {
+        "manufacturer": {
+          "value": "ASUSTeK COMPUTER INC.",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "model": {
+          "value": "TUF GAMING B850M-PLUS WIFI7",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "version": {
+          "value": "Rev 1.02",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "serialNumber": {
+          "value": "MB0123456789",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": true
+        },
+        "biosVendor": {
+          "value": "American Megatrends Inc.",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "biosVersion": {
+          "value": "1804",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "biosDate": {
+          "value": "2026-09-15",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "firmwareType": {
+          "value": "UEFI",
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "secureBoot": {
+          "value": true,
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        }
+      }
+    },
+    "os": {
+      "scannedAt": 1733000000000,
+      "module": "os",
+      "data": {
+        "name": {
+          "value": "Windows 11 Pro",
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "displayVersion": {
+          "value": "24H2",
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "build": {
+          "value": "26100.4061",
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "arch": {
+          "value": "x64",
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "deviceName": {
+          "value": "DESKTOP-SAMPLE",
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": true
+        },
+        "userName": {
+          "value": "sample-user",
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": true
+        }
+      }
+    }
+  },
+  "states": {
+    "cpu": {
+      "scannedAt": 1733000000000,
+      "module": "cpu",
+      "data": {
+        "model": {
+          "value": "AuthenticAMD Family 25 Model 97 Stepping 2",
+          "unit": "none",
+          "source": "cpuid",
+          "confidence": "unknown",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "physicalCores": {
+          "value": null,
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": "unavailable",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "logicalProcessors": {
+          "value": 16,
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "packagePower": {
+          "value": null,
+          "unit": "watt",
+          "source": "ring0",
+          "confidence": "exact",
+          "error": "notImplemented",
+          "privilege": "adminPlusRing0",
+          "sensitive": false
+        }
+      }
+    },
+    "gpu": {
+      "scannedAt": 1733000000000,
+      "module": "gpu",
+      "data": [
+        {
+          "model": {
+            "value": "ACME Graphics Accelerator 3000",
+            "unit": "none",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "vendor": {
+            "value": "1A2B",
+            "unit": "none",
+            "source": "dxgi",
+            "confidence": "unknown",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "deviceId": {
+            "value": "1A2B:0042",
+            "unit": "none",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          },
+          "dedicatedMemory": {
+            "value": null,
+            "unit": "byte",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": "unavailable",
+            "privilege": "user",
+            "sensitive": false
+          },
+          "sharedMemory": {
+            "value": 4294967296,
+            "unit": "byte",
+            "source": "dxgi",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false
+          }
+        }
+      ]
+    },
+    "memory": {
+      "scannedAt": 1733000000000,
+      "module": "memory",
+      "data": {
+        "totalPhysical": {
+          "value": null,
+          "unit": "byte",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": "unavailable",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "availablePhysical": {
+          "value": null,
+          "unit": "byte",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": "unavailable",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "timing": {
+          "value": null,
+          "unit": "none",
+          "source": "ring0",
+          "confidence": "derived",
+          "error": "notImplemented",
+          "privilege": "adminPlusRing0",
+          "sensitive": false
+        }
+      }
+    },
+    "motherboard": {
+      "scannedAt": 1733000000000,
+      "module": "motherboard",
+      "data": {
+        "manufacturer": {
+          "value": "ASUSTeK COMPUTER INC.",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "model": {
+          "value": null,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": "unknown",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "version": {
+          "value": null,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": "unknown",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "serialNumber": {
+          "value": null,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": "unknown",
+          "privilege": "user",
+          "sensitive": true
+        },
+        "biosVendor": {
+          "value": "American Megatrends Inc.",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "biosVersion": {
+          "value": "1408",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "biosDate": {
+          "value": null,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": "unknown",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "firmwareType": {
+          "value": "Legacy BIOS",
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "secureBoot": {
+          "value": null,
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": "notSupported",
+          "privilege": "user",
+          "sensitive": false
+        }
+      }
+    },
+    "os": {
+      "scannedAt": 1733000000000,
+      "module": "os",
+      "data": {
+        "name": {
+          "value": null,
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": "unavailable",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "displayVersion": {
+          "value": null,
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": "notSupported",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "build": {
+          "value": "22631",
+          "unit": "none",
+          "source": "registry",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "arch": {
+          "value": "RISCV64",
+          "unit": "none",
+          "source": "registry",
+          "confidence": "unknown",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "deviceName": {
+          "value": null,
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": "unavailable",
+          "privilege": "user",
+          "sensitive": true
+        },
+        "userName": {
+          "value": "sample-user",
+          "unit": "none",
+          "source": "windowsApi",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": true
+        }
+      }
+    }
+  }
+}

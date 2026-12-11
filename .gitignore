@@ -1,0 +1,42 @@
+# 构建产物
+/node_modules
+/dist
+/dist-ssr
+/target
+/src-tauri/target
+/src-tauri/gen/schemas
+*.local
+
+# 日志
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 编辑器
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# 本机专用的 cargo 配置（例如镜像源），不要提交
+/.cargo
+
+# 环境变量（保留示例）
+.env
+.env.*
+!.env.example
+
+# 测试覆盖率
+coverage/
+
+# 系统
+Thumbs.db

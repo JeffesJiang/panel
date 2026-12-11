@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- 在脚本执行前就按用户设置和系统主题着色，避免启动时闪一下错误的主题。 -->
+    <script>
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem("specpanel.settings") || "{}").state || {};
+          var theme = saved.theme || "system";
+          var dark =
+            theme === "dark" ||
+            (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", dark);
+        } catch (error) {
+          /* 设置读不出来时按系统主题走 */
+        }
+      })();
+    </script>
+    <title>SpecPanel</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

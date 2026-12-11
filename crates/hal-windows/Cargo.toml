@@ -1,0 +1,22 @@
+[package]
+name = "hal-windows"
+description = "SpecPanel 硬件抽象层的 Windows 实现"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+hal-core = { path = "../hal-core" }
+windows = { workspace = true }
+
+# 技术验证程序（examples/）与测试用的额外 API。
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = [
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_IO",
+  "Win32_System_Ioctl",
+] }
+
+[lints]
+workspace = true

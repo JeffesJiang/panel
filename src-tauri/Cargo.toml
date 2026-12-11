@@ -1,0 +1,30 @@
+[package]
+name = "specpanel"
+description = "SpecPanel — 现代化的硬件信息检测工具"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "specpanel"
+
+[lib]
+# `_lib` 后缀避免 lib 与 bin 同名（Windows 上的已知问题，见 cargo#8519）。
+name = "specpanel_lib"
+crate-type = ["lib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+hal-core = { path = "../crates/hal-core" }
+hal-windows = { path = "../crates/hal-windows" }
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { workspace = true }
+
+[features]
+default = []
+# 开发用：改用 mock provider，在没有对应硬件的机器上也能开发界面。生产构建不带此特性。
+mock-provider = []
+
+[lints]
+workspace = true

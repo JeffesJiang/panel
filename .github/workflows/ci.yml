@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# 同一分支上有新提交时，取消还在排队的旧任务
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  frontend:
+    name: 前端（类型 / lint / 测试 / 构建）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      # NFR-21b：依赖审计。审计接口只有 npm 官方源提供，脚本里显式指定了它。
+      - run: npm run audit
+      - run: npm run typecheck
+      - run: npm run lint
+      # 前端的测试直接消费 Rust 侧 mock provider 的实际输出（契约样例），所以先让 Rust 生成它。
+      # hal-core 是纯 Rust、不依赖平台，在 Linux 上也能跑。
+      - run: cargo test -p hal-core
+      - run: npm test
+      - run: npm run build
+
+  rust:
+    name: Rust（格式 / clippy / 测试 / 契约样例）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      # 契约样例由上一步重新生成。它和仓库里提交的不一致，说明 Rust 侧改了数据形状却没同步给前端。
+      - name: 契约样例与提交的一致
+        run: git diff --exit-code -- fixtures/contract/mock-snapshot.json
+
+  audit:
+    name: Rust 依赖审计
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # cargo-audit 要联网拉取 RustSec 的安全公告库（托管在 GitHub 上）。
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+
+  package:
+    name: 安装包与包体报告
+    runs-on: windows-latest
+    needs: [frontend, rust, audit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - run: npx tauri build
+      # 任一组件超出 NFR-5b 的基线时脚本以非零退出，这一步就会失败。
+      - run: node scripts/size-report.mjs --json size-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: specpanel-windows-x64
+          path: |
+            target/release/bundle/nsis/*-setup.exe
+            size-report.json
+          if-no-files-found: error
