@@ -19,6 +19,9 @@ pub(crate) struct RawAdapter {
     pub shared_memory: u64,
 }
 
+/// 微软自有的适配器厂商号：WARP 软件渲染器、基础显示适配器等合成适配器都挂在这个厂商下。
+const MICROSOFT_VENDOR_ID: u32 = 0x1414;
+
 /// 枚举本机的硬件显卡。软件渲染器与远程（虚拟化）适配器不算显卡，直接跳过。
 #[allow(unsafe_code)]
 pub(crate) fn adapters() -> Result<Vec<RawAdapter>, CollectError> {
@@ -42,7 +45,8 @@ pub(crate) fn adapters() -> Result<Vec<RawAdapter>, CollectError> {
             let desc = adapter.GetDesc1()?;
             index += 1;
 
-            if desc.Flags & excluded != 0 {
+            // 部分虚拟机（例如 Hyper-V / Azure）上的 WARP 不带 SOFTWARE 标志，按厂商号兜底排除。
+            if desc.Flags & excluded != 0 || desc.VendorId == MICROSOFT_VENDOR_ID {
                 continue;
             }
             result.push(RawAdapter {
