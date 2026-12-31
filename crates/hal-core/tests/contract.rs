@@ -40,6 +40,8 @@ const ALL_UNITS: &[Unit] = &[
     Unit::Percent,
     Unit::Second,
     Unit::MilliwattHour,
+    Unit::Millivolt,
+    Unit::TransferPerSecond,
 ];
 
 const ALL_CONFIDENCES: [Confidence; 4] = [
@@ -197,6 +199,51 @@ fn every_field_is_reached_by_the_check() {
 }
 
 #[test]
+fn every_field_of_nested_list_items_is_reached_by_the_check() {
+    let ModuleData::Memory(memory) = snapshot(ModuleId::Memory, Sample::Healthy).data else {
+        unreachable!()
+    };
+    let slots = memory.slots.value.unwrap();
+    let modules = memory.modules.value.unwrap();
+    assert_eq!(slots.len(), 4, "正常样例里应有四个插槽");
+    assert_eq!(modules.len(), 2, "正常样例里应有两根内存条");
+    assert_every_field_is_checked(&slots[0]);
+    assert_every_field_is_checked(&modules[0]);
+
+    // 整份快照的检查也要走到嵌套的每一项：改坏一个插槽的字段，`check_snapshot` 必须发现。
+    let mut broken = snapshot(ModuleId::Memory, Sample::Healthy);
+    let ModuleData::Memory(memory) = &mut broken.data else {
+        unreachable!()
+    };
+    let slot = &mut memory.slots.value.as_mut().unwrap()[2];
+    {
+        let mut fields = slot.fields_mut();
+        let mut envelope = fields[2].envelope();
+        envelope.unit = Unit::Byte;
+        fields[2].overwrite_with(&envelope);
+    }
+    let violations = check_snapshot(&broken);
+    assert!(
+        violations
+            .iter()
+            .any(|violation| violation.field == "memory_slot.state"),
+        "插槽里的违规没有被检查出来：{violations:?}"
+    );
+}
+
+#[test]
+fn nested_lists_are_counted_in_coverage() {
+    let ModuleData::Memory(memory) = snapshot(ModuleId::Memory, Sample::Healthy).data else {
+        unreachable!()
+    };
+    // 内存模块自己 9 个字段；插槽 × 3、内存条 × 9 另算。
+    assert_eq!(counts(&memory).total, 9);
+    let total = snapshot_counts(&snapshot(ModuleId::Memory, Sample::Healthy));
+    assert_eq!(total.total, 9 + 4 * 3 + 2 * 9);
+    assert_eq!(total.with_value, total.total - 1, "只有时序是按设计降级的");
+}
+
+#[test]
 fn class_specific_error_states_are_rejected_on_other_privilege_levels() {
     // ①②类专用的失败原因不能用在其他权限等级的字段上。
     let ModuleData::Cpu(cpu) = snapshot(ModuleId::Cpu, Sample::Healthy).data else {
@@ -299,9 +346,13 @@ fn serialized_shape_matches_the_frontend_types() {
         })
     );
 
-    // 主板序列号是敏感字段；安全启动是布尔值。
+    // 固件类型是枚举：线上传输的是 `uefi` / `legacy` 这样的取值名。
     let board: Value = json!(snapshot(ModuleId::Motherboard, Sample::Healthy));
     assert_eq!(board["module"], "motherboard");
+    assert_eq!(board["data"]["firmwareType"]["value"], "uefi");
+    let legacy: Value = json!(snapshot(ModuleId::Motherboard, Sample::Degraded));
+    assert_eq!(legacy["data"]["firmwareType"]["value"], "legacy");
+    // 主板序列号是敏感字段；安全启动是布尔值。
     assert_eq!(board["data"]["serialNumber"]["sensitive"], true);
     assert_eq!(
         board["data"]["secureBoot"],
@@ -315,6 +366,48 @@ fn serialized_shape_matches_the_frontend_types() {
             "sensitive": false,
         })
     );
+
+    // 值是「子 DTO 列表」的字段：value 是数组，数组每一项是一个受同一套契约检查的 DTO。
+    let memory: Value = json!(snapshot(ModuleId::Memory, Sample::Healthy));
+    assert_eq!(
+        memory["data"]["memoryType"],
+        json!({
+            "value": "ddr5",
+            "unit": "none",
+            "source": "smBios",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false,
+        })
+    );
+    assert_eq!(memory["data"]["speed"]["value"], 5_600_000_000u64);
+    assert_eq!(memory["data"]["speed"]["unit"], "transferPerSecond");
+    assert_eq!(memory["data"]["channelMode"]["value"], "dual");
+    assert_eq!(memory["data"]["channelMode"]["confidence"], "estimated");
+    assert_eq!(
+        memory["data"]["slots"]["value"].as_array().unwrap().len(),
+        4
+    );
+    assert_eq!(
+        memory["data"]["slots"]["value"][3]["state"]["value"],
+        "populated"
+    );
+    let first = &memory["data"]["modules"]["value"][0];
+    assert_eq!(first["capacity"]["value"], 17_179_869_184u64);
+    assert_eq!(
+        first["voltage"],
+        json!({
+            "value": 1100,
+            "unit": "millivolt",
+            "source": "smBios",
+            "confidence": "exact",
+            "error": null,
+            "privilege": "user",
+            "sensitive": false,
+        })
+    );
+    assert_eq!(first["serialNumber"]["sensitive"], true);
 }
 
 #[test]

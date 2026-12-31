@@ -166,13 +166,23 @@ pub fn check<T: ContractFields + ?Sized>(dto: &T) -> Vec<Violation> {
     violations
 }
 
-/// 检查一次扫描结果里的全部字段。列表型模块（显卡）逐项检查。
+/// 检查一次扫描结果里的全部字段。列表型模块（显卡）逐项检查；
+/// 值是「子 DTO 列表」的字段（内存的插槽、内存条）里，每一项也逐项检查。
 pub fn check_snapshot(snapshot: &ModuleSnapshot) -> Vec<Violation> {
     use crate::provider::ModuleData;
     match &snapshot.data {
         ModuleData::Os(os) => check(os),
         ModuleData::Cpu(cpu) => check(cpu),
-        ModuleData::Memory(memory) => check(memory),
+        ModuleData::Memory(memory) => {
+            let mut violations = check(memory);
+            for slot in memory.slots.value.iter().flatten() {
+                violations.extend(check(slot));
+            }
+            for module in memory.modules.value.iter().flatten() {
+                violations.extend(check(module));
+            }
+            violations
+        }
         ModuleData::Gpu(adapters) => adapters.iter().flat_map(check).collect(),
         ModuleData::Motherboard(board) => check(board),
     }
@@ -185,7 +195,15 @@ pub fn snapshot_counts(snapshot: &ModuleSnapshot) -> FieldCounts {
     match &snapshot.data {
         ModuleData::Os(os) => total += counts(os),
         ModuleData::Cpu(cpu) => total += counts(cpu),
-        ModuleData::Memory(memory) => total += counts(memory),
+        ModuleData::Memory(memory) => {
+            total += counts(memory);
+            for slot in memory.slots.value.iter().flatten() {
+                total += counts(slot);
+            }
+            for module in memory.modules.value.iter().flatten() {
+                total += counts(module);
+            }
+        }
         ModuleData::Motherboard(board) => total += counts(board),
         ModuleData::Gpu(adapters) => {
             for adapter in adapters {

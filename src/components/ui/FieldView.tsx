@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useEnumLabel } from "../../hooks/useEnumLabel";
 import { useLocale } from "../../hooks/useLocale";
 import { cx } from "../../lib/cx";
 import { formatField } from "../../lib/format";
@@ -12,6 +13,11 @@ import { Button } from "./Feedback";
 
 interface FieldViewProps {
   field: FieldValue<unknown>;
+  /**
+   * 字段在契约里的 id（例如 `memory.channel_mode`）。取值是枚举的字段靠它找到文案，
+   * 不给的话枚举值按原始取值显示。
+   */
+  fieldId?: string;
   /** 重新读取这个字段所在的模块。只有「不可用」状态会用到（§8.2.1）。 */
   onRetry?: () => void;
   /** 正在重新读取。 */
@@ -22,21 +28,24 @@ interface FieldViewProps {
  * 一个字段的展示：有值就显示值（连同可信度标注），没值就按原因显示降级态。
  * 各状态的规则见需求文档 §8.2.1 的「失败原因」表。
  */
-export function FieldView({ field, onRetry, retrying = false }: FieldViewProps) {
+export function FieldView({ field, fieldId, onRetry, retrying = false }: FieldViewProps) {
   if (field.value !== null) {
-    return <PresentValue field={field} />;
+    return <PresentValue field={field} fieldId={fieldId} />;
   }
   return <MissingValue field={field} onRetry={onRetry} retrying={retrying} />;
 }
 
-function PresentValue({ field }: { field: FieldValue<unknown> }) {
+function PresentValue({ field, fieldId }: FieldViewProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  // 枚举值（例如通道模式 `dual`）显示成文案。
+  const enumLabel = useEnumLabel(fieldId, field.value);
   // 布尔值（例如安全启动）显示成「是 / 否」；其余的值按单位格式化。
   const text =
-    typeof field.value === "boolean"
+    enumLabel ??
+    (typeof field.value === "boolean"
       ? t(field.value ? "common.yes" : "common.no")
-      : formatField(field, locale);
+      : formatField(field, locale));
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 align-baseline">
       <span className="tabular-nums break-words">{text}</span>

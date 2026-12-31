@@ -5,10 +5,15 @@
 use crate::field::{Confidence, FieldError, FieldSpec, FieldValue, Source};
 use crate::model::cpu::cpu_specs as cpu;
 use crate::model::gpu::gpu_specs as gpu;
-use crate::model::memory::memory_specs as memory;
+use crate::model::memory::{
+    memory_module_specs as module, memory_slot_specs as slot, memory_specs as memory,
+};
 use crate::model::motherboard::motherboard_specs as board;
 use crate::model::os::os_specs as os;
-use crate::model::{CpuInfo, GpuAdapter, MemoryInfo, MotherboardInfo, OsInfo};
+use crate::model::{
+    ChannelMode, CpuInfo, FirmwareType, GpuAdapter, MemoryInfo, MemoryModule, MemorySlot,
+    MemorySlotState, MemoryType, MotherboardInfo, OsInfo,
+};
 use crate::provider::{
     HardwareProvider, ModuleData, ModuleId, ModuleSnapshot, Platform, ProviderError,
 };
@@ -77,8 +82,8 @@ fn text(spec: &FieldSpec, value: &str, source: Source) -> FieldValue<String> {
     spec.exact(value.to_owned(), source)
 }
 
-/// 固件表读得到，但这个位置固件没有填：未识别。
-fn unfilled(spec: &FieldSpec) -> FieldValue<String> {
+/// 固件表读得到，但这个位置固件没有填（或者填的值认不出）：未识别。
+fn unfilled<T>(spec: &FieldSpec) -> FieldValue<T> {
     spec.error(FieldError::Unknown, Source::SmBios, Confidence::Exact)
 }
 
@@ -100,7 +105,7 @@ fn motherboard_info(sample: Sample) -> MotherboardInfo {
             ),
             bios_version: text(&board::bios_version, "1804", Source::SmBios),
             bios_date: text(&board::bios_date, "2026-09-15", Source::SmBios),
-            firmware_type: text(&board::firmware_type, "UEFI", Source::WindowsApi),
+            firmware_type: board::firmware_type.exact(FirmwareType::Uefi, Source::WindowsApi),
             secure_boot: board::secure_boot.exact(true, Source::Registry),
         },
         // 较早的主板：固件只认真填了厂商和 BIOS 版本，其余是占位串；还在用传统 BIOS 启动。
@@ -120,7 +125,7 @@ fn motherboard_info(sample: Sample) -> MotherboardInfo {
             ),
             bios_version: text(&board::bios_version, "1408", Source::SmBios),
             bios_date: unfilled(&board::bios_date),
-            firmware_type: text(&board::firmware_type, "Legacy BIOS", Source::WindowsApi),
+            firmware_type: board::firmware_type.exact(FirmwareType::Legacy, Source::WindowsApi),
             secure_boot: board::secure_boot.error(
                 FieldError::NotSupported,
                 Source::Registry,
@@ -221,33 +226,129 @@ fn cpu_info(sample: Sample) -> CpuInfo {
 }
 
 fn memory_info(sample: Sample) -> MemoryInfo {
+    let unavailable = |spec: &FieldSpec| {
+        spec.error(
+            FieldError::Unavailable,
+            Source::WindowsApi,
+            Confidence::Exact,
+        )
+    };
     match sample {
         Sample::Healthy => MemoryInfo {
             total_physical: memory::total_physical.exact(34_359_738_368, Source::WindowsApi),
             available_physical: memory::available_physical
                 .exact(18_874_368_000, Source::WindowsApi),
+            memory_type: memory::memory_type.exact(MemoryType::Ddr5, Source::SmBios),
+            speed: memory::speed.exact(5_600_000_000, Source::SmBios),
+            channel_mode: memory::channel_mode.estimated(ChannelMode::Dual, Source::SmBios),
+            slot_count: memory::slot_count.exact(4, Source::SmBios),
+            slots: memory::slots.exact(
+                vec![
+                    slot("DIMM_A1", "BANK 0", MemorySlotState::Populated),
+                    slot("DIMM_A2", "BANK 0", MemorySlotState::Empty),
+                    slot("DIMM_B1", "BANK 1", MemorySlotState::Empty),
+                    slot("DIMM_B2", "BANK 1", MemorySlotState::Populated),
+                ],
+                Source::SmBios,
+            ),
+            modules: memory::modules.exact(
+                vec![
+                    module("DIMM_A1", "BANK 0", "A19E7D2C"),
+                    module("DIMM_B2", "BANK 1", "A19E7D2D"),
+                ],
+                Source::SmBios,
+            ),
             timing: memory::timing.error(
                 FieldError::NotImplemented,
                 Source::Ring0,
                 Confidence::Derived,
             ),
         },
-        Sample::Degraded => MemoryInfo {
-            total_physical: memory::total_physical.error(
-                FieldError::Unavailable,
-                Source::WindowsApi,
-                Confidence::Exact,
-            ),
-            available_physical: memory::available_physical.error(
-                FieldError::Unavailable,
-                Source::WindowsApi,
-                Confidence::Exact,
-            ),
-            timing: memory::timing.error(
-                FieldError::NotImplemented,
-                Source::Ring0,
-                Confidence::Derived,
-            ),
-        },
+        // 较老的机器：只插了一根内存条，固件没给通道名、类型、速率和电压；内存占用也读不到。
+        Sample::Degraded => {
+            let slot_without_bank = |locator: &str, state| MemorySlot {
+                locator: text(&slot::locator, locator, Source::SmBios),
+                bank: unfilled(&slot::bank),
+                state: slot::state.exact(state, Source::SmBios),
+            };
+            MemoryInfo {
+                total_physical: unavailable(&memory::total_physical),
+                available_physical: unavailable(&memory::available_physical),
+                // 固件给的类型码不在收录范围内。
+                memory_type: memory::memory_type.error(
+                    FieldError::Unknown,
+                    Source::SmBios,
+                    Confidence::Exact,
+                ),
+                speed: memory::speed.error(
+                    FieldError::NotSupported,
+                    Source::SmBios,
+                    Confidence::Exact,
+                ),
+                channel_mode: memory::channel_mode.estimated(ChannelMode::Single, Source::SmBios),
+                slot_count: memory::slot_count.exact(2, Source::SmBios),
+                slots: memory::slots.exact(
+                    vec![
+                        slot_without_bank("DIMM_A1", MemorySlotState::Populated),
+                        slot_without_bank("DIMM_B1", MemorySlotState::Empty),
+                    ],
+                    Source::SmBios,
+                ),
+                modules: memory::modules.exact(
+                    vec![MemoryModule {
+                        locator: text(&module::locator, "DIMM_A1", Source::SmBios),
+                        bank: unfilled(&module::bank),
+                        capacity: module::capacity.exact(8_589_934_592, Source::SmBios),
+                        speed: module::speed.error(
+                            FieldError::NotSupported,
+                            Source::SmBios,
+                            Confidence::Exact,
+                        ),
+                        memory_type: unfilled(&module::memory_type),
+                        voltage: module::voltage.error(
+                            FieldError::NotSupported,
+                            Source::SmBios,
+                            Confidence::Exact,
+                        ),
+                        manufacturer: unfilled(&module::manufacturer),
+                        part_number: text(
+                            &module::part_number,
+                            "9909578-091.A00LF",
+                            Source::SmBios,
+                        ),
+                        serial_number: unfilled(&module::serial_number),
+                    }],
+                    Source::SmBios,
+                ),
+                timing: memory::timing.error(
+                    FieldError::NotImplemented,
+                    Source::Ring0,
+                    Confidence::Derived,
+                ),
+            }
+        }
+    }
+}
+
+fn slot(locator: &str, bank: &str, state: MemorySlotState) -> MemorySlot {
+    MemorySlot {
+        locator: text(&slot::locator, locator, Source::SmBios),
+        bank: text(&slot::bank, bank, Source::SmBios),
+        state: slot::state.exact(state, Source::SmBios),
+    }
+}
+
+/// 一切正常的样例里的一根内存条：16 GiB 的 DDR5-5600。
+fn module(locator: &str, bank: &str, serial_number: &str) -> MemoryModule {
+    MemoryModule {
+        locator: text(&module::locator, locator, Source::SmBios),
+        bank: text(&module::bank, bank, Source::SmBios),
+        capacity: module::capacity.exact(17_179_869_184, Source::SmBios),
+        speed: module::speed.exact(5_600_000_000, Source::SmBios),
+        memory_type: module::memory_type.exact(MemoryType::Ddr5, Source::SmBios),
+        voltage: module::voltage.exact(1100, Source::SmBios),
+        manufacturer: text(&module::manufacturer, "Kingston", Source::SmBios),
+        part_number: text(&module::part_number, "KF560C36BE-16", Source::SmBios),
+        serial_number: text(&module::serial_number, serial_number, Source::SmBios),
     }
 }

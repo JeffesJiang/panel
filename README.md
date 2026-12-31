@@ -12,11 +12,11 @@
 | 已完成 | 说明 |
 |---|---|
 | 硬件访问层（HAL） | `FieldValue` 数据契约、模块 DTO、契约测试框架、mock provider |
-| Windows 采集 | OS / CPU / 内存 / 显卡 / 主板与 BIOS，标准用户权限、无驱动 |
+| Windows 采集 | OS / CPU / 内存（含插槽与每根内存条）/ 显卡 / 主板与 BIOS，标准用户权限、无驱动 |
 | 录制样本 | 真机 SMBIOS 表脱敏后入库，解析器不依赖真机就能完整测试 |
 | 应用壳 | 自绘标题栏、可折叠导航、单实例、最小权限、CSP |
-| 界面 | 深浅主题、中英文、摘要页、模块详情页、设置页 |
-| 工程 | CI 工作流、依赖审计、包体分项报告、正式包冒烟测试 |
+| 界面 | 深浅主题、中英文、摘要页、模块详情页（含插槽表、内存条分组这样的嵌套列表）、设置页 |
+| 工程 | CI 工作流、依赖审计、包体分项报告、正式包冒烟测试与关闭检查 |
 
 其余模块（显示器、存储、网络等）在导航里是占位，计划见需求文档 §6。
 
@@ -59,6 +59,12 @@ npm run smoke
 ```
 
 冒烟脚本可以对着已经在运行的应用反复执行，报告里不会出现设备名、用户名、序列号等敏感字段的值。
+带着调试端口运行的实例最好用一个临时的 WebView2 配置目录（环境变量 `WEBVIEW2_USER_DATA_FOLDER`），
+这样通过调试端口做的操作不会碰到平时那套应用设置：
+
+```bash
+WEBVIEW2_USER_DATA_FOLDER="$TEMP/specpanel-webview" WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222" ./target/release/specpanel.exe &
+```
 
 关闭窗口后进程是否真的退出，由另一个脚本单独验证（它会自己启动并关闭正式包十次，期间不要同时开着 SpecPanel）：`npm run smoke:close`。
 
@@ -100,6 +106,8 @@ mock ─────────► hal-core 的 MockProvider ─┘（测试和
 Rust 和 TypeScript 之间的形状靠契约样例保证一致：`cargo test -p hal-core` 会把 mock 的实际输出
 写到 `fixtures/contract/mock-snapshot.json`，前端的契约测试逐字段核对它。
 改了 Rust 侧的枚举或字段名之后，记得运行一次并把重新生成的样例一起提交，CI 会检查它有没有过期。
+哪些字段的值是枚举、哪些字段的值是「每一项又是一组字段」的列表（插槽、内存条），登记在 `src/lib/hal/types.ts`
+的两张对照表里（`ENUM_FIELDS`、`LIST_FIELDS`）；新增这类字段时对照表和文案要一起改，契约测试会核对。
 
 固件表这类「系统给一串字节」的数据，解析是 `hal-core` 里的纯函数，用真机上录下来的原始表测试。
 录制的表带着真实的序列号和 UUID，所以入库前必须脱敏（规则见 `fixtures/smbios/README.md`）；
@@ -119,6 +127,9 @@ registry = "sparse+https://rsproxy.cn/index/"
 ```
 
 **第一次 `npm run tauri build` 很慢。** Tauri 会下载 NSIS 打包工具，之后会缓存。
+
+**`npm run tauri build` 卡在下载打包工具上。** NSIS 打包工具只从 GitHub 下载。访问不了 GitHub 的网络下，
+可以先只构建可执行文件（`npx tauri build --no-bundle`，冒烟测试和关闭检查都只需要它），安装包交给 CI 产出。
 
 **应用窗口空白。** 用 `npm run tauri dev` 启动时终端里会有前端和 Rust 两侧的报错；
 如果是 WebView2 运行时的问题，[微软官方页面](https://developer.microsoft.com/microsoft-edge/webview2/)可以单独安装。

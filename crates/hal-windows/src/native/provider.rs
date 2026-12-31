@@ -6,13 +6,13 @@ use hal_core::model::gpu::gpu_specs;
 use hal_core::model::memory::memory_specs;
 use hal_core::model::motherboard::motherboard_specs;
 use hal_core::model::os::os_specs;
-use hal_core::model::{CpuInfo, GpuAdapter, MemoryInfo, MotherboardInfo, OsInfo};
+use hal_core::model::{CpuInfo, FirmwareType, GpuAdapter, MemoryInfo, MotherboardInfo, OsInfo};
 use hal_core::parse;
+use hal_core::parse::smbios::{BoardTable, MemoryLayout};
 use hal_core::provider::{
     HardwareProvider, ModuleData, ModuleId, ModuleSnapshot, Platform, ProviderError,
 };
 use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
-use windows::Win32::System::SystemInformation::FirmwareTypeBios;
 
 use super::cpu as cpu_source;
 use super::error::CollectError;
@@ -98,36 +98,31 @@ fn failed<T>(spec: &FieldSpec, source: Source, error: &CollectError) -> FieldVal
     spec.error(error.field_error(), source, Confidence::Exact)
 }
 
+/// 读出本机的固件表交给 `read`；读不到或不成形时，把原因交给 `failed`。
+fn with_firmware_table<T>(
+    read: impl FnOnce(&parse::smbios::Tables<'_>) -> T,
+    failed: impl FnOnce(CollectError) -> T,
+) -> T {
+    let raw = match smbios::raw_table() {
+        Ok(raw) => raw,
+        Err(error) => return failed(CollectError::Windows(error)),
+    };
+    match parse::smbios::Tables::parse(&raw) {
+        Ok(tables) => read(&tables),
+        Err(_) => failed(CollectError::Malformed),
+    }
+}
+
 /// 主板与 BIOS。固件表读不到或不成形时，表里的字段统一按原因降级。
 fn motherboard_info() -> MotherboardInfo {
-    let raw = smbios::raw_table();
-    let tables = raw
-        .as_deref()
-        .map_err(|error| CollectError::Windows(error.clone()))
-        .and_then(|raw| parse::smbios::Tables::parse(raw).map_err(|_| CollectError::Malformed));
-    // 表读到了就从里面取出各组信息；没读到时记下原因，留给每个字段。
-    let (board, bios) = match &tables {
-        Ok(tables) => (
-            Some(parse::smbios::baseboard(tables)),
-            Some(parse::smbios::bios(tables)),
-        ),
-        Err(_) => (None, None),
-    };
-    let table_error = tables.as_ref().err();
-    let from_table = |spec: &FieldSpec, text: Option<&parse::smbios::FieldText>| {
-        match (text, table_error) {
-            (Some(text), _) => text.clone().into_field(spec, Source::SmBios),
-            // 没有文本只可能是表没读到。
-            (None, Some(error)) => failed(spec, Source::SmBios, error),
-            (None, None) => unreachable!("表读到了，却没有取出文本"),
-        }
-    };
+    let board = with_firmware_table(BoardTable::read, |error| {
+        BoardTable::failed(error.field_error())
+    });
 
-    let firmware = sys::firmware_type().map_err(CollectError::from);
-    let firmware_type = match &firmware {
-        Ok(raw) => match parse::firmware::type_label(raw.0) {
-            Some(label) => {
-                motherboard_specs::firmware_type.exact(label.to_owned(), Source::WindowsApi)
+    let firmware_type = match sys::firmware_type() {
+        Ok(raw) => match parse::firmware::firmware_type(raw.0) {
+            Some(firmware_type) => {
+                motherboard_specs::firmware_type.exact(firmware_type, Source::WindowsApi)
             }
             None => motherboard_specs::firmware_type.error(
                 FieldError::Unknown,
@@ -135,11 +130,15 @@ fn motherboard_info() -> MotherboardInfo {
                 Confidence::Exact,
             ),
         },
-        Err(error) => failed(&motherboard_specs::firmware_type, Source::WindowsApi, error),
+        Err(error) => failed(
+            &motherboard_specs::firmware_type,
+            Source::WindowsApi,
+            &CollectError::from(error),
+        ),
     };
 
     // 传统 BIOS 没有安全启动这回事，不必去读注册表。
-    let secure_boot = if matches!(&firmware, Ok(raw) if *raw == FirmwareTypeBios) {
+    let secure_boot = if firmware_type.value == Some(FirmwareType::Legacy) {
         motherboard_specs::secure_boot.error(
             FieldError::NotSupported,
             Source::Registry,
@@ -158,38 +157,7 @@ fn motherboard_info() -> MotherboardInfo {
         )
     };
 
-    MotherboardInfo {
-        manufacturer: from_table(
-            &motherboard_specs::manufacturer,
-            board.as_ref().map(|board| &board.manufacturer),
-        ),
-        model: from_table(
-            &motherboard_specs::model,
-            board.as_ref().map(|board| &board.model),
-        ),
-        version: from_table(
-            &motherboard_specs::version,
-            board.as_ref().map(|board| &board.version),
-        ),
-        serial_number: from_table(
-            &motherboard_specs::serial_number,
-            board.as_ref().map(|board| &board.serial_number),
-        ),
-        bios_vendor: from_table(
-            &motherboard_specs::bios_vendor,
-            bios.as_ref().map(|bios| &bios.vendor),
-        ),
-        bios_version: from_table(
-            &motherboard_specs::bios_version,
-            bios.as_ref().map(|bios| &bios.version),
-        ),
-        bios_date: from_table(
-            &motherboard_specs::bios_date,
-            bios.as_ref().map(|bios| &bios.release_date),
-        ),
-        firmware_type,
-        secure_boot,
-    }
+    board.into_info(firmware_type, secure_boot)
 }
 
 fn os_info() -> OsInfo {
@@ -304,9 +272,19 @@ fn memory_info() -> MemoryInfo {
         ),
     };
 
+    let layout = with_firmware_table(parse::smbios::memory_layout, |error| {
+        MemoryLayout::failed(error.field_error())
+    });
+
     MemoryInfo {
         total_physical,
         available_physical,
+        memory_type: layout.memory_type,
+        speed: layout.speed,
+        channel_mode: layout.channel_mode,
+        slot_count: layout.slot_count,
+        slots: layout.slots,
+        modules: layout.modules,
         // ②类字段：需要内核驱动，v0.2 评估（需求文档 Q8-A）。
         timing: memory_specs::timing.error(
             FieldError::NotImplemented,

@@ -160,6 +160,47 @@ for (let attempt = 0; attempt < 40; attempt += 1) {
   await sleep(250);
 }
 
+// 在页面里执行的小工具，以源码字符串的形式传过去。
+//
+// 收集快照里所有敏感字段的值，包括嵌在列表里的（例如每根内存条的序列号）。
+const COLLECT_SENSITIVE = `
+  (function collect(node, out) {
+    if (Array.isArray(node)) {
+      node.forEach((item) => collect(item, out));
+      return out;
+    }
+    if (node !== null && typeof node === "object") {
+      if (node.sensitive === true && typeof node.value === "string" && node.value.length > 0) {
+        out.push(node.value);
+      }
+      Object.values(node).forEach((value) => collect(value, out));
+    }
+    return out;
+  })
+`;
+// 把一段文字里出现的敏感值全部替换掉。
+const MASK_SENSITIVE = `(text, values) => values.reduce((masked, value) => masked.split(value).join("<敏感，已隐藏>"), text)`;
+
+/**
+ * 把一个字段概括成一行文字，写进报告。敏感字段（设备名、用户名、序列号）只说明读到了，不写值。
+ * 值是嵌套列表（插槽、内存条）时，逐项概括列表项里的字段。
+ */
+function describeField(name, field) {
+  if (field.value === null) {
+    return `${name}=[${field.error}]`;
+  }
+  if (field.sensitive) {
+    return `${name}=<敏感，已隐藏>`;
+  }
+  if (Array.isArray(field.value) && typeof field.value[0] === "object") {
+    const items = field.value.map(
+      (item) => `{${Object.entries(item).map(([key, inner]) => describeField(key, inner)).join(", ")}}`,
+    );
+    return `${name}=[${items.join("; ")}]`;
+  }
+  return `${name}=${JSON.stringify(field.value)}`;
+}
+
 await check("页面地址和标题", async () => {
   const info = await cdp.evaluate(`({ href: location.href, title: document.title })`);
   assert(info.href.startsWith("http://tauri.localhost") || info.href.startsWith("http://localhost"), `意外的地址：${info.href}`);
@@ -169,15 +210,14 @@ await check("页面地址和标题", async () => {
 
 await check("界面渲染出摘要页和真实数据", async () => {
   const text = await cdp.evaluate(`(async () => {
-    // 设备名与用户名在摘要页上是有意显示的，但和下面各模块的摘要一样，不写进报告。
-    const os = await window.__TAURI_INTERNALS__.invoke("get_module", { module: "os" });
-    let text = document.querySelector("main").innerText;
-    for (const field of Object.values(os.data)) {
-      if (field.sensitive === true && typeof field.value === "string" && field.value.length > 0) {
-        text = text.split(field.value).join("<敏感，已隐藏>");
-      }
+    // 设备名与用户名在摘要页上是有意显示的，但报告里不写。五个模块里的敏感值都先收齐再替换，
+    // 以后摘要页多显示什么也不会漏。
+    const sensitive = [];
+    for (const module of ["os", "cpu", "memory", "gpu", "motherboard"]) {
+      const snapshot = await window.__TAURI_INTERNALS__.invoke("get_module", { module });
+      ${COLLECT_SENSITIVE}(snapshot, sensitive);
     }
-    return text;
+    return (${MASK_SENSITIVE})(document.querySelector("main").innerText, sensitive);
   })()`);
   assert(text.includes("摘要"), "没有摘要页标题");
   assert(text.includes("Windows 11"), "摘要页里没有读到系统信息");
@@ -206,16 +246,16 @@ for (const module of ["os", "cpu", "memory", "gpu", "motherboard"]) {
       for (const [key, field] of fields) {
         assert(field.value === null || field.error === null, `${label}${key}: value 与 error 同时有值`);
         assert(field.value !== null || field.error !== null, `${label}${key}: value 与 error 都没有`);
-        // 敏感字段（设备名、用户名、序列号）不写进报告，只说明读到了。
-        summary.push(
-          `${label}${key}=${
-            field.value === null
-              ? `[${field.error}]`
-              : field.sensitive
-                ? "<敏感，已隐藏>"
-                : JSON.stringify(field.value)
-          }`,
-        );
+        // 嵌套列表里的字段也核对同样的约定，并且同样不把敏感值写进报告。
+        if (Array.isArray(field.value) && field.value.length > 0 && typeof field.value[0] === "object") {
+          field.value.forEach((nested, nestedIndex) => {
+            for (const [nestedKey, nestedField] of Object.entries(nested)) {
+              assert(nestedField.value === null || nestedField.error === null, `${label}${key} 第 ${nestedIndex + 1} 项 ${nestedKey}: value 与 error 同时有值`);
+              assert(nestedField.value !== null || nestedField.error !== null, `${label}${key} 第 ${nestedIndex + 1} 项 ${nestedKey}: value 与 error 都没有`);
+            }
+          });
+        }
+        summary.push(describeField(`${label}${key}`, field));
       }
     }
     return summary.join("; ");
@@ -250,6 +290,48 @@ await check("主板页：九个字段逐行列出，敏感字段带说明图标"
   );
   assert(page.serialIcon, "序列号没有敏感信息图标");
   return page;
+});
+
+await check("内存页：插槽排成表格，内存条分组列出，序列号带敏感图标", async () => {
+  const page = await cdp.evaluate(`(async () => {
+    location.hash = "#/memory";
+    for (let i = 0; i < 40 && document.querySelector("h1")?.textContent !== "内存"; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    // 页面上该有几行、几组，以同一个模块的快照为准，不写死这台机器的数字。
+    const data = (await window.__TAURI_INTERNALS__.invoke("get_module", { module: "memory" })).data;
+    const modules = Array.isArray(data.modules?.value) ? data.modules.value : [];
+    // 最上面那张列表是模块自己的字段；值为列表的字段（插槽、内存条）排在它后面，各成一块。
+    const rows = Array.from(document.querySelector("main dl").querySelectorAll(":scope > div"));
+    return {
+      heading: document.querySelector("h1")?.textContent,
+      labels: rows.map((row) => row.querySelector("dt")?.textContent),
+      slotHeaders: Array.from(document.querySelectorAll("main table thead th")).map((th) => th.textContent),
+      slotRows: document.querySelectorAll("main table tbody tr").length,
+      moduleGroups: document.querySelectorAll("main ol > li").length,
+      sensitiveIcons: document.querySelectorAll('main svg[role="img"][aria-label="敏感信息，导出时默认隐藏"]').length,
+      expected: {
+        slots: Array.isArray(data.slots?.value) ? data.slots.value.length : null,
+        modules: modules.length,
+        // 序列号读到了的内存条有几根，页面上就该有几个敏感图标。
+        withSerial: modules.filter((item) => item.serialNumber?.value != null).length,
+      },
+    };
+  })()`);
+  assert(page.heading === "内存", `切换后标题不对：${JSON.stringify(page)}`);
+  assert(
+    page.labels.join(",") === "物理内存总量,可用物理内存,内存类型,等效速率,通道模式,内存插槽数量,时序",
+    `字段不对：${JSON.stringify(page.labels)}`,
+  );
+  assert(page.slotHeaders.join(",") === "位置,通道,状态", `插槽表的表头不对：${JSON.stringify(page.slotHeaders)}`);
+  // 固件一个插槽都没报告时没有表格可查。
+  if (page.expected.slots > 0) {
+    assert(page.slotRows === page.expected.slots, `插槽表应有 ${page.expected.slots} 行，实际 ${page.slotRows} 行`);
+  }
+  assert(page.moduleGroups === page.expected.modules, `内存条应分 ${page.expected.modules} 组，实际 ${page.moduleGroups} 组`);
+  assert(page.sensitiveIcons === page.expected.withSerial, `有 ${page.expected.withSerial} 根内存条读到序列号，页面上有 ${page.sensitiveIcons} 个敏感图标`);
+  return { ...page, labels: page.labels.join(","), slotHeaders: page.slotHeaders.join(",") };
 });
 
 await check("命令拒绝不认识的模块名", async () => {
@@ -492,10 +574,11 @@ await check("应用内页面切换和刷新", async () => {
     for (let i = 0; i < 40 && document.querySelector("h1")?.textContent !== "内存"; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    return { href: location.href, heading: document.querySelector("h1")?.textContent, rows: document.querySelectorAll("main dl > div").length };
+    // 只数最上面那张列表（模块自己的 7 个字段）；插槽和内存条排在它后面，上面单独查过。
+    return { href: location.href, heading: document.querySelector("h1")?.textContent, rows: document.querySelector("main dl").querySelectorAll(":scope > div").length };
   })()`);
   assert(moved.heading === "内存", `切换后标题不对：${JSON.stringify(moved)}`);
-  assert(moved.rows === 3, `内存页应有 3 个字段：${moved.rows}`);
+  assert(moved.rows === 7, `内存页应有 7 个普通字段：${moved.rows}`);
   const firstTime = await cdp.evaluate(`document.querySelector("main").innerText.match(/采集于 (\\d\\d:\\d\\d:\\d\\d)/)?.[1] ?? null`);
   assert(await cdp.evaluate(`(() => { const button = Array.from(document.querySelectorAll("main button")).find((item) => item.textContent.includes("刷新")); if (!button) { return false; } button.click(); return true; })()`), "找不到刷新按钮");
   await sleep(1200);

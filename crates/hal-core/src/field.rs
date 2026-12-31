@@ -5,6 +5,9 @@
 use serde::{Deserialize, Serialize};
 
 /// 数值的物理单位。DTO 内部一律使用基单位（字节、Hz、°C…），换算成展示单位由前端负责。
+///
+/// 例外是数值天然很小、系统也以「毫」为单位给出的量（电池容量、内存电压），它们用毫单位，
+/// 免得为了几个小数引入浮点数。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Unit {
@@ -20,6 +23,10 @@ pub enum Unit {
     Second,
     /// 电池容量。
     MilliwattHour,
+    /// 内存电压这类由固件以毫伏给出的电压。
+    Millivolt,
+    /// 每秒传输次数，用于内存速率这类按数据传输次数计的速率：5600 MT/s 即 5_600_000_000。
+    TransferPerSecond,
 }
 
 /// 读取该字段所需的权限（需求文档 §8.3.1）。

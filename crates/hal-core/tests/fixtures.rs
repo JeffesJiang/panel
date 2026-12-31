@@ -12,7 +12,7 @@ use hal_core::provider::{HardwareProvider, ModuleId, ModuleSnapshot};
 use serde::Serialize;
 
 /// 每当模块或 DTO 的字段增删、改名时递增。
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
 /// 固定的采集时间，保证文件内容不随运行时间变化。
 const SCANNED_AT: u64 = 1_733_000_000_000;
 

@@ -2,9 +2,9 @@
 //!
 //! 用法：`cargo run -p hal-windows --example smbios_dump -- <脱敏输出文件> [--raw <原始文件>]`
 //!
-//! 默认只写脱敏后的表：序列号、UUID、资产标签换成了假值，其余结构只保留类型和长度，
-//! 可以入库当测试样本（NFR-24）。`--raw` 会额外写一份原始表，**含有真实的序列号与 UUID**，
-//! 只应写到临时目录，用完即删。
+//! 默认只写脱敏后的表：序列号、UUID、资产标签换成了假值，BIOS、整机、主板、内存设备以外的结构
+//! 只保留类型和长度，可以入库当测试样本（NFR-24）。`--raw` 会额外写一份原始表，
+//! **含有真实的序列号与 UUID**，只应写到临时目录，用完即删。
 
 use std::env;
 use std::ffi::OsString;
@@ -49,6 +49,33 @@ fn main() {
     println!("共 {} 个结构", tables.len());
     println!("BIOS：{:?}", smbios::bios(&tables));
     println!("主板：{:?}", smbios::baseboard(&tables));
+    let memory = smbios::memory_layout(&tables);
+    println!(
+        "内存插槽数 {:?}，类型 {:?}，速率 {:?}，通道 {:?}",
+        memory.slot_count.value, memory.memory_type, memory.speed, memory.channel_mode
+    );
+    for slot in memory.slots.value.iter().flatten() {
+        println!("插槽 {slot:?}");
+    }
+    for module in memory.modules.value.iter().flatten() {
+        // 只打印有没有序列号，不打印内容：样本虽已脱敏，输出的习惯不变。
+        println!(
+            "内存条 {:?} {:?} {:?} {:?} {:?} {:?} 厂商 {:?} 型号 {:?} 序列号{}",
+            module.locator.value,
+            module.bank.value,
+            module.capacity,
+            module.speed,
+            module.memory_type,
+            module.voltage,
+            module.manufacturer.value,
+            module.part_number.value,
+            if module.serial_number.value.is_some() {
+                "有"
+            } else {
+                "无"
+            }
+        );
+    }
 }
 
 fn write(path: &OsString, bytes: &[u8]) {

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -25,6 +25,35 @@ function navigation(): HTMLElement {
   return screen.getByRole("navigation", { name: "主导航" });
 }
 
+/** 详情页最上面那张列表（模块自己的字段）里，每一行的标签和显示出来的值。 */
+function topRows(): Array<[string, string]> {
+  const list = document.querySelector("main dl");
+  return Array.from(list?.querySelectorAll(":scope > div") ?? []).map(
+    (row): [string, string] => [
+      row.querySelector("dt")?.textContent ?? "",
+      row.querySelector("dd")?.textContent ?? "",
+    ],
+  );
+}
+
+/** 内存页的普通字段，按 DTO 里的顺序。值为列表的两个字段（插槽、内存条）排在它们后面。 */
+const MEMORY_ROW_LABELS = [
+  "物理内存总量",
+  "可用物理内存",
+  "内存类型",
+  "等效速率",
+  "通道模式",
+  "内存插槽数量",
+  "时序",
+];
+
+async function openMemoryPage() {
+  await userEvent.click(within(navigation()).getByRole("link", { name: "内存" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "内存" })).toBeInTheDocument();
+  await waitFor(() => expect(topRows().map(([label]) => label)).toEqual(MEMORY_ROW_LABELS));
+  return topRows();
+}
+
 describe("App", () => {
   it("启动后进入摘要页，并读到五个模块的数据", async () => {
     renderApp();
@@ -34,6 +63,11 @@ describe("App", () => {
     expect(screen.getByText("AMD Ryzen 7 9800X3D 8-Core Processor")).toBeInTheDocument();
     expect(screen.getByText("32.00 GiB")).toBeInTheDocument();
     expect(screen.getByText("8 核 / 16 线程")).toBeInTheDocument();
+    // 内存：容量下面一行是类型、速率、通道模式（推断出来的，带着标注）。
+    expect(screen.getByText("DDR5")).toBeInTheDocument();
+    expect(screen.getByText("5600 MT/s")).toBeInTheDocument();
+    expect(screen.getByText("双通道")).toBeInTheDocument();
+    expect(screen.getByText("估算值")).toBeInTheDocument();
     // 显卡：型号后面跟独立显存容量。
     expect(screen.getByText("NVIDIA GeForce RTX 4070")).toBeInTheDocument();
     expect(screen.getByText("独立显存 12.00 GiB")).toBeInTheDocument();
@@ -49,17 +83,73 @@ describe("App", () => {
     expect(await screen.findByText("演示数据")).toBeInTheDocument();
   });
 
-  it("点导航切到内存页，字段逐行列出", async () => {
+  it("内存页：普通字段逐行列出，插槽排成表格，内存条分组列出", async () => {
     renderApp();
     await screen.findByRole("heading", { level: 1, name: "摘要" });
 
-    await userEvent.click(within(navigation()).getByRole("link", { name: "内存" }));
-
-    expect(await screen.findByRole("heading", { level: 1, name: "内存" })).toBeInTheDocument();
-    expect(await screen.findByText("物理内存总量")).toBeInTheDocument();
-    expect(screen.getByText("可用物理内存")).toBeInTheDocument();
-    // 时序要靠 ring0 驱动：M1 按「暂不支持」降级，不带重试按钮。
+    const rows = await openMemoryPage();
+    expect(rows[0]?.[1]).toBe("32.00 GiB");
+    expect(rows[2]?.[1]).toBe("DDR5");
+    expect(rows[3]?.[1]).toBe("5600 MT/s");
+    // 通道模式是推断出来的：值后面跟着标注。
+    expect(rows[4]?.[1]).toBe("双通道估算值");
+    expect(rows[5]?.[1]).toBe("4");
+    // 时序要靠 ring0 驱动：按「暂不支持」降级，不带重试按钮。
     expect(screen.getByText("当前版本暂不支持")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "重试" })).not.toBeInTheDocument();
+
+    // 插槽：4 行 3 列的表格，一眼看全。
+    const slots = screen.getByRole("table", { name: "插槽" });
+    expect(
+      within(slots).getAllByRole("columnheader").map((cell) => cell.textContent),
+    ).toEqual(["位置", "通道", "状态"]);
+    expect(within(slots).getAllByRole("row")).toHaveLength(5);
+    expect(within(slots).getByText("DIMM_A2")).toBeInTheDocument();
+    expect(within(slots).getAllByText("已安装")).toHaveLength(2);
+    expect(within(slots).getAllByText("空置")).toHaveLength(2);
+
+    // 内存条：每根一组，字段逐行列出。
+    expect(screen.getByRole("heading", { level: 2, name: "内存条" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "内存条 1" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "内存条 2" })).toBeInTheDocument();
+    expect(screen.getAllByText("Kingston")).toHaveLength(2);
+    expect(screen.getAllByText("KF560C36BE-16")).toHaveLength(2);
+    expect(screen.getAllByText("16.00 GiB")).toHaveLength(2);
+    expect(screen.getAllByText("1.1 V")).toHaveLength(2);
+    expect(screen.getByText("A19E7D2C")).toBeInTheDocument();
+    // 内存条的序列号是敏感信息：带说明图标。
+    expect(screen.getAllByRole("img", { name: "敏感信息，导出时默认隐藏" })).toHaveLength(2);
+  });
+
+  it("内存页（降级样例）：读不到的字段显示降级态，插槽和内存条照常列出", async () => {
+    window.history.replaceState(null, "", "/?mock=degraded");
+    renderApp();
+    await screen.findByRole("heading", { level: 1, name: "摘要" });
+
+    const rows = await openMemoryPage();
+    // 物理内存总量与可用量读不到：显示原因和重试按钮。
+    expect(rows[0]?.[1]).toMatch(/^不可用/);
+    expect(screen.getAllByText("不可用")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "重试" })).toHaveLength(2);
+    // 内存类型固件没给：无法识别；速率这台机器的表里没有：不支持。
+    expect(rows[2]?.[1]).toMatch(/^无法识别/);
+    expect(rows[3]?.[1]).toMatch(/^这台电脑不支持/);
+    expect(rows[4]?.[1]).toBe("单通道估算值");
+
+    // 插槽表：通道一列读不到，单元格里显示降级态。
+    const slots = screen.getByRole("table", { name: "插槽" });
+    expect(within(slots).getAllByRole("row")).toHaveLength(3);
+    expect(within(slots).getByText("已安装")).toBeInTheDocument();
+    expect(within(slots).getAllByText(/^无法识别/)).toHaveLength(2);
+
+    // 只有一根内存条：不显示「内存条 1」这样的分组标题。
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+    expect(screen.getByText("8.00 GiB")).toBeInTheDocument();
+    expect(screen.getByText("9909578-091.A00LF")).toBeInTheDocument();
+    // 降级态的出现次数：插槽里 2 次 + 模块自己的 1 次 + 内存条上 4 次（通道、类型、厂商、序列号）。
+    expect(screen.getAllByText("无法识别")).toHaveLength(7);
+    // 模块自己的速率 + 内存条的速率与电压。
+    expect(screen.getAllByText("这台电脑不支持")).toHaveLength(3);
   });
 
   it("显卡页：数据是列表，字段逐行列出", async () => {

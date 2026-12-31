@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "provider": "mock",
   "modules": {
     "cpu": {
@@ -119,6 +119,344 @@
           "privilege": "user",
           "sensitive": false
         },
+        "memoryType": {
+          "value": "ddr5",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "speed": {
+          "value": 5600000000,
+          "unit": "transferPerSecond",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "channelMode": {
+          "value": "dual",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "estimated",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "slotCount": {
+          "value": 4,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "slots": {
+          "value": [
+            {
+              "locator": {
+                "value": "DIMM_A1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": "BANK 0",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "state": {
+                "value": "populated",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              }
+            },
+            {
+              "locator": {
+                "value": "DIMM_A2",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": "BANK 0",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "state": {
+                "value": "empty",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              }
+            },
+            {
+              "locator": {
+                "value": "DIMM_B1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": "BANK 1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "state": {
+                "value": "empty",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              }
+            },
+            {
+              "locator": {
+                "value": "DIMM_B2",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": "BANK 1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "state": {
+                "value": "populated",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              }
+            }
+          ],
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "modules": {
+          "value": [
+            {
+              "locator": {
+                "value": "DIMM_A1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": "BANK 0",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "capacity": {
+                "value": 17179869184,
+                "unit": "byte",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "speed": {
+                "value": 5600000000,
+                "unit": "transferPerSecond",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "memoryType": {
+                "value": "ddr5",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "voltage": {
+                "value": 1100,
+                "unit": "millivolt",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "manufacturer": {
+                "value": "Kingston",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "partNumber": {
+                "value": "KF560C36BE-16",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "serialNumber": {
+                "value": "A19E7D2C",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": true
+              }
+            },
+            {
+              "locator": {
+                "value": "DIMM_B2",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": "BANK 1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "capacity": {
+                "value": 17179869184,
+                "unit": "byte",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "speed": {
+                "value": 5600000000,
+                "unit": "transferPerSecond",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "memoryType": {
+                "value": "ddr5",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "voltage": {
+                "value": 1100,
+                "unit": "millivolt",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "manufacturer": {
+                "value": "Kingston",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "partNumber": {
+                "value": "KF560C36BE-16",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "serialNumber": {
+                "value": "A19E7D2D",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": true
+              }
+            }
+          ],
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
         "timing": {
           "value": null,
           "unit": "none",
@@ -198,7 +536,7 @@
           "sensitive": false
         },
         "firmwareType": {
-          "value": "UEFI",
+          "value": "uefi",
           "unit": "none",
           "source": "windowsApi",
           "confidence": "exact",
@@ -396,6 +734,203 @@
           "privilege": "user",
           "sensitive": false
         },
+        "memoryType": {
+          "value": null,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": "unknown",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "speed": {
+          "value": null,
+          "unit": "transferPerSecond",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": "notSupported",
+          "privilege": "user",
+          "sensitive": false
+        },
+        "channelMode": {
+          "value": "single",
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "estimated",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "slotCount": {
+          "value": 2,
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "slots": {
+          "value": [
+            {
+              "locator": {
+                "value": "DIMM_A1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": null,
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "unknown",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "state": {
+                "value": "populated",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              }
+            },
+            {
+              "locator": {
+                "value": "DIMM_B1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": null,
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "unknown",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "state": {
+                "value": "empty",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              }
+            }
+          ],
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
+        "modules": {
+          "value": [
+            {
+              "locator": {
+                "value": "DIMM_A1",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "bank": {
+                "value": null,
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "unknown",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "capacity": {
+                "value": 8589934592,
+                "unit": "byte",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "speed": {
+                "value": null,
+                "unit": "transferPerSecond",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "notSupported",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "memoryType": {
+                "value": null,
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "unknown",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "voltage": {
+                "value": null,
+                "unit": "millivolt",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "notSupported",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "manufacturer": {
+                "value": null,
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "unknown",
+                "privilege": "user",
+                "sensitive": false
+              },
+              "partNumber": {
+                "value": "9909578-091.A00LF",
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": null,
+                "privilege": "user",
+                "sensitive": false
+              },
+              "serialNumber": {
+                "value": null,
+                "unit": "none",
+                "source": "smBios",
+                "confidence": "exact",
+                "error": "unknown",
+                "privilege": "user",
+                "sensitive": true
+              }
+            }
+          ],
+          "unit": "none",
+          "source": "smBios",
+          "confidence": "exact",
+          "error": null,
+          "privilege": "user",
+          "sensitive": false
+        },
         "timing": {
           "value": null,
           "unit": "none",
@@ -475,7 +1010,7 @@
           "sensitive": false
         },
         "firmwareType": {
-          "value": "Legacy BIOS",
+          "value": "legacy",
           "unit": "none",
           "source": "windowsApi",
           "confidence": "exact",

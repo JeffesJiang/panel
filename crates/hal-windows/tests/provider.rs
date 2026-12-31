@@ -5,7 +5,7 @@
 
 use hal_core::contract::{check_snapshot, snapshot_counts};
 use hal_core::field::FieldError;
-use hal_core::model::GpuAdapter;
+use hal_core::model::{FirmwareType, GpuAdapter, MemorySlotState};
 use hal_core::provider::{HardwareProvider, ModuleData, ModuleId};
 use hal_windows::WindowsProvider;
 
@@ -113,7 +113,6 @@ fn memory_values_are_plausible() {
     let ModuleData::Memory(memory) = scan(ModuleId::Memory) else {
         unreachable!()
     };
-    println!("memory: {memory:?}");
     let total = memory
         .total_physical
         .value
@@ -124,6 +123,71 @@ fn memory_values_are_plausible() {
         .expect("本机应能读到可用内存");
     assert!(total > 0);
     assert!(available <= total);
+
+    // 序列号是敏感信息，不打印；其余字段打印出来方便人工核对。
+    println!("memory: 共 {total} 字节，可用 {available} 字节");
+    println!(
+        "memory: memory_type={:?} speed={:?} channel_mode={:?} slot_count={:?}",
+        memory.memory_type, memory.speed, memory.channel_mode, memory.slot_count
+    );
+    let slots = memory.slots.value.as_deref().unwrap_or(&[]);
+    let modules = memory.modules.value.as_deref().unwrap_or(&[]);
+    for slot in slots {
+        println!("memory 插槽: {slot:?}");
+    }
+    for module in modules {
+        println!(
+            "memory 内存条: locator={:?} bank={:?} capacity={:?} speed={:?} memory_type={:?} \
+             voltage={:?} manufacturer={:?} part_number={:?} serial_number={}",
+            module.locator.value,
+            module.bank.value,
+            module.capacity,
+            module.speed,
+            module.memory_type,
+            module.voltage,
+            module.manufacturer.value,
+            module.part_number.value,
+            if module.serial_number.value.is_some() {
+                "<已读到>"
+            } else {
+                "<没有值>"
+            }
+        );
+    }
+
+    // 标准用户就能读固件表，所以表里的字段不应出现「不可用」。
+    for (name, error) in [
+        ("memory_type", memory.memory_type.error),
+        ("speed", memory.speed.error),
+        ("channel_mode", memory.channel_mode.error),
+        ("slot_count", memory.slot_count.error),
+        ("slots", memory.slots.error),
+        ("modules", memory.modules.error),
+    ] {
+        assert_ne!(
+            error,
+            Some(FieldError::Unavailable),
+            "{name}: 标准用户应能读到固件表"
+        );
+    }
+
+    // 插了内存条的插槽和内存条一一对应：空插槽不进内存条列表。
+    let populated = slots
+        .iter()
+        .filter(|slot| slot.state.value == Some(MemorySlotState::Populated))
+        .count();
+    assert_eq!(populated, modules.len());
+
+    // 容量的单位是字节，读到了就不会小到不像一根内存条。
+    for module in modules
+        .iter()
+        .filter(|module| module.capacity.value.is_some())
+    {
+        assert!(
+            module.capacity.value.unwrap_or_default() >= 16 * 1024 * 1024,
+            "内存条容量不应小于 16 MiB"
+        );
+    }
 }
 
 #[test]
@@ -165,13 +229,16 @@ fn motherboard_values_are_plausible() {
         ("bios_vendor", &board.bios_vendor),
         ("bios_version", &board.bios_version),
         ("bios_date", &board.bios_date),
-        ("firmware_type", &board.firmware_type),
     ] {
         println!(
             "motherboard {name}: value={:?} error={:?}",
             field.value, field.error
         );
     }
+    println!(
+        "motherboard firmware_type: {:?} error={:?}",
+        board.firmware_type.value, board.firmware_type.error
+    );
     println!(
         "motherboard serial_number: {}, error={:?}",
         if board.serial_number.value.is_some() {
@@ -209,14 +276,8 @@ fn motherboard_values_are_plausible() {
             || board.manufacturer.error == Some(FieldError::Unknown),
         "厂商要么读到值，要么是固件没填"
     );
-    assert!(
-        matches!(
-            board.firmware_type.value.as_deref(),
-            Some("UEFI") | Some("Legacy BIOS")
-        ),
-        "本机应能读到固件类型"
-    );
-    if board.firmware_type.value.as_deref() == Some("UEFI") {
+    assert!(board.firmware_type.value.is_some(), "本机应能读到固件类型");
+    if board.firmware_type.value == Some(FirmwareType::Uefi) {
         assert_eq!(
             board.secure_boot.error, None,
             "UEFI 机器应能读到安全启动状态"

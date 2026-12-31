@@ -11,6 +11,6 @@ pub mod os;
 
 pub use cpu::CpuInfo;
 pub use gpu::GpuAdapter;
-pub use memory::MemoryInfo;
-pub use motherboard::MotherboardInfo;
+pub use memory::{ChannelMode, MemoryInfo, MemoryModule, MemorySlot, MemorySlotState, MemoryType};
+pub use motherboard::{FirmwareType, MotherboardInfo};
 pub use os::OsInfo;

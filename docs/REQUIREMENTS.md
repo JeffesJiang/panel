@@ -1,7 +1,7 @@
 # SpecPanel — 需求文档
 
 > 一款类似 AIDA64 的系统硬件信息检测工具，具备现代化 UI
-> 版本：v1.7 · 日期：2026-12-11 · 状态：M2 实施中（Q1–Q8 已确认，产品名 SpecPanel；Q9–Q12 待确认，未确认前按现有范围执行）
+> 版本：v1.8 · 日期：2026-12-15 · 状态：M2 实施中（Q1–Q8 已确认，产品名 SpecPanel；Q9–Q12 待确认，未确认前按现有范围执行）
 
 ---
 
@@ -112,7 +112,9 @@ AIDA64 是最全面的 Windows 硬件信息检测工具，但其 UI 陈旧（树
 | 4 | SPD 详情：JEDEC 标准时序档位、XMP/EXPO 配置档（版本、频率、电压） |
 | 5 | 内存总占用情况（已用/可用/缓存，实时） |
 
-> 注：字段 3/4 中的时序、电压、SPD/XMP 详情为 §8.3.1 ②类字段，MVP（Q8-A）降级「不可用」，v0.2 评估驱动后解锁；插槽映射与容量信息（SMBIOS）不受影响。字段 2 的权威值同属 ②类，MVP 只有启发式推断。颗粒厂商非 SMBIOS 直出，由料号解码 best-effort（§8.2），无法识别时显示 `Unknown` 或仅模组厂。
+> 注：字段 3/4 中的时序、SPD/XMP 详情为 §8.3.1 ②类字段，MVP（Q8-A）降级「不可用」，v0.2 评估驱动后解锁；插槽映射与容量信息（SMBIOS）不受影响。字段 2 的权威值同属 ②类，MVP 只有启发式推断。颗粒厂商非 SMBIOS 直出，由料号解码 best-effort（§8.2），无法识别时显示 `Unknown` 或仅模组厂。
+>
+> 电压分两种（v1.8 据实现澄清）：**配置电压**是固件在 SMBIOS 类型 17 的 `26h` 报告的开机电压，标准用户可读，MVP 已实现；SPD 里各档位的电压、XMP/EXPO 档的电压仍要读 SMBus，属 ②类。「等效频率」在实现里叫**等效速率**：取类型 17 的配置速率，以每秒传输次数（MT/s）计，不换算成 Hz；实时内存时钟频率 MVP 不读。
 
 #### FR-05 显卡 / 显示
 
@@ -409,7 +411,7 @@ trait HardwareProvider {
 |------|---------|------------|
 | CPU | CPUID + Windows API + WMI | 规格查 StaticDb；实时频率 PDH 估算；实时封装功耗需 ring0 |
 | 主板/BIOS | WMI + SMBIOS + 注册表 | 芯片组 SetupAPI+pci.ids；TPM 需管理员 |
-| 内存 | SMBIOS Type17 + WMI | 时序/SPD/XMP 需 ring0+SMBus（best-effort） |
+| 内存 | SMBIOS Type 16 / 17（直接读固件表；`Win32_PhysicalMemory` 给的是同一张表，不再重复走 WMI） | 配置速率与配置电压也在类型 17 里；时序/SPD/XMP 需 ring0+SMBus（best-effort） |
 | GPU/显示 | DXGI + SetupAPI + 厂商库 + PDH（占用 / 显存占用） | 规格 StaticDb；EDID 走注册表 |
 | 存储 | IOCTL_STORAGE + WMI | NVMe SMART 无提权；SATA SMART 需管理员；主控 StaticDb |
 | 网络 | GetAdaptersAddresses + WlanAPI | 公网 IP 外部 API（用户触发） |
@@ -421,7 +423,7 @@ trait HardwareProvider {
 
 - **分层 HAL**（与 §5.2/§8.3 一致）：用户态 API 主力 → 厂商库补 GPU 动态 → ring0 驱动补深度字段 → 静态库补规格。
 - **Rust 选型**：`windows` crate（主力 API）+ `wmi` + `sysinfo`（跨平台基础）+ `nvml-wrapper`；ADLX/IGCL 需绑定。
-- **ring0 驱动决策（Q8 已确认 A）**：§8.3.1 ②类字段（SPD / 时序 / 电压 / PCIe 链路的权威值）实际还需 ring0 内核驱动，仅提权拿不到。MVP 不引入驱动，这些字段降级为 `NotImplemented`；v0.2 再评估签名驱动（参考 LibreHardwareMonitor 的 WinRing0，但有 AV 误报、旧签名版本可能已被系统易受攻击驱动阻止列表拦截的风险，以及签名成本，可行性验证见 §6.3 S9）。方案 B（MVP 即引入签名驱动）已否决：工程/安全/签名成本高，且与 NFR-22 `deny(unsafe_code)`、轻量定位冲突。
+- **ring0 驱动决策（Q8 已确认 A）**：§8.3.1 ②类字段（SPD / 时序 / SPD 各档位电压 / PCIe 链路的权威值）实际还需 ring0 内核驱动，仅提权拿不到。MVP 不引入驱动，这些字段降级为 `NotImplemented`；v0.2 再评估签名驱动（参考 LibreHardwareMonitor 的 WinRing0，但有 AV 误报、旧签名版本可能已被系统易受攻击驱动阻止列表拦截的风险，以及签名成本，可行性验证见 §6.3 S9）。方案 B（MVP 即引入签名驱动）已否决：工程/安全/签名成本高，且与 NFR-22 `deny(unsafe_code)`、轻量定位冲突。配置电压不在此列：它由固件写在 SMBIOS 类型 17 里，不需要驱动（v1.8，见 FR-04 注）。
 
 ---
 
@@ -497,14 +499,14 @@ trait HardwareProvider {
 
 | 组件 | 实测 | 基线（NFR-5b） |
 |------|------|----------------|
-| Rust 二进制（Tauri 把前端内嵌在其中） | 3.39 MB（M1 首测）→ 3.41 MB（M2 显卡与主板模块之后） | 二进制 5 MB + 前端 1.5 MB |
-| 其中前端 bundle（gzip / 原始） | 0.12 / 0.39 MB | ≤ 1.5 MB |
+| Rust 二进制（Tauri 把前端内嵌在其中） | 3.39 MB（M1 首测）→ 3.41 MB（M2 显卡、主板、内存模块之后；内存模块只让二进制大了约 3 KB） | 二进制 5 MB + 前端 1.5 MB |
+| 其中前端 bundle（gzip / 原始） | 0.12 / 0.40 MB | ≤ 1.5 MB |
 | 数据资产 | 0（尚无规格库） | ≤ 7 MB |
-| NSIS 安装包 | **未测到** | 安装器 / 清单开销 ≤ 1 MB |
+| NSIS 安装包 | **数值仍未测到**。CI 已经能产出安装包（2026-12-15 核对：最近的运行 #5 四个作业全部通过，产物名 `specpanel-windows-x64`） | 安装器 / 清单开销 ≤ 1 MB |
 
 - 口径：十进制 MB（1 MB = 1,000,000 字节）；二进制为 `strip + LTO + opt-level = "s"`。包体报告见 `npm run size`。
 - 二进制在正式包里已经包含压缩后的前端，所以它对照的是两项基线之和；两项都有较大余量。
-- 安装包没有测到：Tauri 的 NSIS 打包工具只从 GitHub 下载，开发机访问 `github.com` 超时。这一项改由 CI 产出（CI 的机器可以访问 GitHub），拿到实测值之前，「安装器 / 清单开销」按**未验证**对待。
+- 安装包没有测到：Tauri 的 NSIS 打包工具只从 GitHub 下载，开发机访问 `github.com` 超时。这一项改由 CI 产出（CI 的机器可以访问 GitHub）。v1.8：CI 的 `package` 作业已经跑通并上传了安装包，但构建产物要登录才能下载，体积还没有读取过；拿到实测值之前，「安装器 / 清单开销」仍按**未验证**对待。
 
 **S2 自定义标题栏：不需要降级，仍有几项待人工确认**
 
@@ -512,7 +514,7 @@ trait HardwareProvider {
 
 - Windows 上没有 macOS 那种 `titleBarStyle` 覆盖层，做法是 `decorations: false` 加自绘标题栏。
 - 拖动、边缘缩放由 tao 负责：拖动区域命中 `HTCAPTION` 后交给系统接管，所以**拖到屏幕边缘贴靠、双击最大化都是系统原生行为**，不需要自己实现。
-- 正式包里实测通过（`npm run smoke`，22 项全过，可以对着已在运行的应用反复执行）：拖动区标记生效；双击标题栏最大化、再双击还原；最大化后按钮变为「向下还原」；窗口无边框、逻辑尺寸 1120×740（150% 缩放下物理像素 1680×1110，文字清晰）；单实例（第二个实例立即退出）。关闭窗口后进程干净退出由另一个脚本单独验证（`npm run smoke:close`，连续启动并关闭十次，每次都在 0.3 秒内以退出码 0 结束）。
+- 正式包里实测通过（`npm run smoke`，23 项全过，可以对着已在运行的应用反复执行）：拖动区标记生效；双击标题栏最大化、再双击还原；最大化后按钮变为「向下还原」；窗口无边框、逻辑尺寸 1120×740（150% 缩放下物理像素 1680×1110，文字清晰）；单实例（第二个实例立即退出）。关闭窗口后进程干净退出由另一个脚本单独验证（`npm run smoke:close`，连续启动并关闭十次，每次都在 0.3 秒内以退出码 0 结束）。
 - **Win11「贴靠布局」悬停菜单做不到**（鼠标停在最大化按钮上弹出的分栏选择）：它依赖 `HTMAXBUTTON` 命中结果，tao 不提供。用户仍可用 `Win + Z` 或把窗口拖到屏幕边缘。FR-14-4 列举的系统行为（拖动、双击最大化、Aero Snap、Alt+Tab、跨 DPI）都不受影响，所以不构成降级理由。
 - 安全基线（NFR-21a）实测：CSP 由 Tauri 放在文档响应头里下发，并自动为内联脚本生成哈希；`unsafe-eval`、内联事件属性、外部资源都被实际拦截，没有误拦应用自己的资源；权限清单拒绝了所有未授权的窗口 / webview / 路径命令。
 
@@ -538,7 +540,7 @@ trait HardwareProvider {
 **M1 期间实测确认的其他事项**
 
 - `webviewInstallMode` 默认值陷阱（NFR-18a）属实：默认会下载 WebView2 引导程序，已在配置里设为 `skip`。
-- NFR-21b 依赖审计：npm 依赖 0 个已知漏洞（审计接口只有 npm 官方源提供，镜像没有，`npm run audit` 里显式指定了官方源）；`cargo audit` 没有在开发机上运行（未安装，而且 RustSec 安全公告库托管在 GitHub 上）。两项都已接入 CI。
+- NFR-21b 依赖审计：npm 依赖 0 个已知漏洞（审计接口只有 npm 官方源提供，镜像没有，`npm run audit` 里显式指定了官方源）；`cargo audit` 没有在开发机上运行（未安装，而且 RustSec 安全公告库托管在 GitHub 上）。两项都已接入 CI；v1.8 核对：CI 的 `audit` 作业已经实际跑通（运行 #5 通过）。
 - Vite 8 默认不再自带 esbuild：配置里指定 `target: "chrome105"` 或 `minify: "esbuild"` 都会导致构建失败。WebView2 是常青的 Chromium，直接用默认目标与默认压缩器即可。
 - Tauri 的窗口命令在不传窗口标签时默认作用于**当前窗口**。测试权限时必须传一个不存在的标签，否则会真的关掉窗口或最大化。
 - 通过调试协议（CDP）执行的代码不受 CSP 约束，不能用它判断 `unsafe-eval` 是否生效；要用字符串形式的定时器代码或内联事件属性来测。
@@ -554,6 +556,19 @@ trait HardwareProvider {
 - 冒烟脚本的报告不再输出敏感字段的值（设备名、用户名、序列号只写「敏感，已隐藏」），与 FR-12-5 的清单一致。
 - **待观察**：一次冒烟测试期间，测试实例在收到关闭信号后窗口消失、进程却存活了半分钟以上，最后是强制结束的。之后做了 26 次针对性复现（正常关闭、`taskkill`、完整重放当时的操作、在模块读取中途重载页面、连续十次启动关闭），全部在 0.3–2 秒内以退出码 0 正常退出，没有再出现。原因没有查明；如果再次出现，先用 `npm run smoke:close` 确认能否稳定复现。
 
+**M2 期间实测确认的其他事项（2026-12-15，内存模块）**
+
+- 内存数据只读固件表：类型 16（物理内存阵列）给出插槽数，类型 17（内存设备）每个插槽一条，空插槽也有一条。偏移按 SMBIOS 规范 DSP0134 3.6.0 的表 72、表 76、表 78 逐项核对（规范原文从 dmtf.org 下载），再用 WMI 的 `Win32_PhysicalMemory` / `Win32_PhysicalMemoryArray` 交叉验证。开发机上逐项一致：2 根 × 16 GiB、DDR5、6000 MT/s、1100 mV、4 个插槽；内存模块 39 个字段里读到 38 个，唯一没有的是需要驱动的时序。
+- **又一次凭印象写错，被规范原文纠正。** 整机结构（类型 1）没有资产标签字段，它的 `08h` 起是 UUID；资产标签在主板（类型 2 的 `08h`）、机箱和内存设备（类型 17 的 `19h`）里。第一版脱敏规则把整机的 `08h` 当成了资产标签（多遮了一条，没有漏遮），测试数据里还有两处偏移写错。结论不变：固件表的偏移一律以规范原文和真机样本为准。
+- 开发机的固件给两个通道里的插槽起的名字相同（通道 A、B 里各有一个 `DIMM 0` 和一个 `DIMM 1`），只有通道名（`P0 CHANNEL A` / `P0 CHANNEL B`）能区分。所以插槽的位置和通道是两个独立字段，界面上两列都显示。
+- 通道模式的推断在开发机上给出「双通道」（通道 A、B 各插一根，另两个插槽空置）。它是推断值，界面带「估算值」标注；没有用别的工具核对过通道模式的权威值。
+- 配置电压（1100 mV）来自类型 17 的 `26h`，不需要驱动（见 FR-04 注）。
+- 「装了 32 GB，为什么显示 31.19 GiB」：各根内存条的容量之和是 34,359,738,368 字节（正好 32 GiB），`GlobalMemoryStatusEx` 报告的物理内存总量是 33,489,879,040 字节，差的约 830 MiB 是系统不交给软件用的部分（通常是固件为核显等硬件保留的；具体留给了谁没有核对）。两个数都对，含义不同：摘要页显示系统能用的，内存条列表显示装了多少。
+- 录制样本重新录制，加入了四条内存设备结构；样本里保留的非敏感内容是插槽名、通道名、内存厂商与型号，清单在 `fixtures/smbios/README.md`。
+- 冒烟测试增加到 23 项，新增内存页一项：插槽表的行数、内存条的组数、敏感图标的个数都和同一个模块的快照核对。报告对嵌套列表里的敏感字段同样只写「敏感，已隐藏」。
+- 界面排版在深色、浅色主题和中文、英文下都截图核对过（正式包用真实数据；英文和降级样例在浏览器里用开发服务器看）。分组标题改用每一项自己的名称，因为英文名词有单复数（列表叫 Modules，每一项是 Module）。
+- 测试实例改用独立的临时 WebView2 配置目录启动（环境变量 `WEBVIEW2_USER_DATA_FOLDER`），调试端口上的操作不会再碰到平时那套应用设置。
+
 ---
 
 ## 7. 风险与决策记录
@@ -564,7 +579,7 @@ trait HardwareProvider {
 |---|-------------|------|
 | R1 | 无管理员权限下 SATA SMART、部分传感器读不到（NVMe SMART 无提权可读） | 明确降级展示（NFR-16/17）；SATA SMART 提供「以管理员重启」引导（§8.3.1 ①类） |
 | R2 | OEM/白牌主板、笔记本定制硬件识别率低 | 众包诊断样本：用户自愿用「导出诊断样本」（NFR-24，已脱敏的原始采集数据）上报 issue，同时用于补规格库与回归 fixture |
-| R3 | 内存 SPD/时序在纯软件层拿不到，需 ring0 驱动（§8.3.1 ②类） | Q8-A 已确认：MVP 提供插槽映射（SMBIOS，无提权 Exact）+ 启发式通道模式（`Estimated`）；时序/SPD/XMP/电压降级 `NotImplemented`，v0.2 驱动评估后解锁 |
+| R3 | 内存 SPD/时序在纯软件层拿不到，需 ring0 驱动（§8.3.1 ②类） | Q8-A 已确认：MVP 提供插槽映射（SMBIOS，无提权 Exact）+ 启发式通道模式（`Estimated`）；时序/SPD/XMP 降级 `NotImplemented`，v0.2 驱动评估后解锁。容量、速率、配置电压由固件写在 SMBIOS 里，MVP 已实现，不需要驱动（M2） |
 | R4 | Intel/AMD 新平台型号命名识别滞后 | 型号数据库独立成可更新资源文件，随应用更新包热更（不单独联网，见 NFR-25） |
 | R5 | Windows 性能计数器（PDH）在非英文系统按名称访问会失败（本地化经典坑，影响 CPU 实时频率/占用） | 一律按计数器索引或 `PdhAddEnglishCounter` 访问，禁用本地化名称；测试矩阵强制覆盖中文系统 |
 | R6 | 自定义标题栏（FR-14-4）与系统行为（Aero Snap、Win11 贴靠布局、Alt+Tab、跨 DPI 拖动）兼容性风险 | M1 期间用最小原型验证（§6.3 S2）+ 逐项验收清单；不达标则降级系统标题栏，UI 设计按两种标题栏都可接受来做 |
@@ -605,7 +620,7 @@ trait HardwareProvider {
 ```rust
 struct FieldValue<T> {
     value: Option<T>,          // None 表示不可用，UI 显示降级态
-    unit: Unit,                // SI 单位（字节/Hz/°C…），展示换算在前端（§5.2）
+    unit: Unit,                // 单位（字节/Hz/°C…），展示换算在前端（§5.2）；固件以毫单位给出的量用毫单位（毫伏），内存速率用每秒传输次数
     source: Source,            // 数据来源，见下表
     confidence: Confidence,    // 置信度，见下表
     error: Option<FieldError>, // value=None 时的失败原因（NFR-16）
@@ -638,11 +653,14 @@ struct FieldValue<T> {
 **契约约束**：
 
 - 每字段在契约测试（NFR-24）中登记期望 `source` / `privilege` / `confidence`，各平台实现跑同一套覆盖率断言。
-- 列表型模块：一台机器可能有多份的硬件（显卡，以及后续的内存条、硬盘）的 `data` 是数组，数组每一项是一个受同一套契约检查的 DTO；其余模块的 `data` 是单个 DTO。前端据此决定「逐行列出」还是「每项一组」。
+- 列表型模块：一台机器可能有多份的硬件（显卡，以及后续的硬盘）的 `data` 是数组，数组每一项是一个受同一套契约检查的 DTO；其余模块的 `data` 是单个 DTO。前端据此决定「逐行列出」还是「每项一组」。
+- 嵌套列表字段（v1.8 新增）：对象型模块里，一个字段的值也可以是「每一项又是一个受同一套契约检查的 DTO」的列表，信封的 `value` 是对象数组。内存模块用它放插槽（`memory_slot`：位置、通道、已插/空置）和内存条（`memory_module`：九项），所以内存仍然是对象型模块，插槽列表和内存条列表一一对应。列表项的字段 id 写作 `<列表项 DTO>.<字段>`（如 `memory_module.serial_number`），契约检查和覆盖率统计逐项计入；哪个字段是嵌套列表登记在 `src/lib/hal/types.ts` 的 `LIST_FIELDS`，由契约测试核对。前端按每项的字段数决定排法：不超过 4 个字段的排成表格（插槽），更多的每项一组（内存条）；嵌套列表排在模块的普通字段后面，免得把普通字段隔开。
+- 枚举值（v1.8 新增）：取值是枚举的字段（固件类型、内存类型、通道模式、插槽状态）在线上序列化成 camelCase 的字符串（`uefi` / `legacy`、`ddr5`、`dual`、`populated`），不传显示文字。前端按文案键 `value.<枚举>.<取值>` 显示成界面语言；哪个字段属于哪个枚举登记在 `ENUM_FIELDS`，契约测试核对样例里出现过的每个取值都落在联合类型里、并且两种语言都有文案。文案没跟上的取值按原始取值显示，不显示文案键。
+- 单位：`Unit` 增加 `Millivolt`（固件给出的配置电压）与 `TransferPerSecond`（内存速率，5600 MT/s 即 5_600_000_000）；前端把 1000 mV 以上换算成 V，速率显示成 MT/s（不加千位分隔，与「DDR5-5600」的写法一致）。
 - 报告 JSON（FR-12-3）顶层带 `schema_version`，字段信封序列化保留 `source` / `confidence` / `error` / `sensitive`（导出端据此执行脱敏，FR-12-5），供对比模式（FR-11-5）与脚本消费。
 - 每个模块 DTO 顶层带 `scanned_at`（采集时间）与 `platform`，前端据此展示数据时间，并在缓存命中或提权状态变化时判断是否过期。
 - 占位串（"To be filled by O.E.M." / "Default string" / "None" 等）统一归一化为 `FieldError::Unknown`，不冒充真实值。
-- 录制的原始样本（NFR-24）入库前必须脱敏，脱敏规则和解析写在同一处：SMBIOS 样本剔除序列号、UUID、资产标签，其余结构只保留类型和长度；另有一条测试专门检查入库的样本仍然是脱敏后的形态，防止被原始表覆盖（M2 已实现，`fixtures/smbios/`）。
+- 录制的原始样本（NFR-24）入库前必须脱敏，脱敏规则和解析写在同一处：SMBIOS 样本把序列号、UUID、资产标签换成假值（整机的序列号与 UUID；主板、内存条的序列号与资产标签——整机结构本身没有资产标签字段，v1.8 更正），BIOS、整机、主板、内存设备以外的结构只保留类型和长度；另有一条测试专门检查入库的样本仍然是脱敏后的形态，防止被原始表覆盖（M2 已实现，`fixtures/smbios/`）。
 
 #### 8.2.2 分模块核心字段
 
@@ -669,24 +687,25 @@ struct FieldValue<T> {
 |------|----------|------|------|--------|----------|
 | 型号/厂商/版本/序列号 | string | SmBios | 无 | Exact | 类型 2；占位串归一化为 `Unknown`；序列号 `sensitive`（M2 已实现）。只读固件表，不再重复走 WMI：`Win32_BaseBoard` 给的就是同一张表 |
 | 芯片组 | string | SetupApi + StaticDb | 无 | Derived | pci.ids 解析 |
-| CPU/内存插槽 | struct | SmBios | 无 | Exact | Type 4/17 |
+| CPU/内存插槽 | struct | SmBios | 无 | Exact | Type 4/9/16/17；内存插槽的数量与占用在内存模块里给出（M2 已实现），CPU 插槽与 PCIe 清单未实现 |
 | PCIe 插槽规格 | struct | SmBios | 无 | Exact | Type 9，M.2 best-effort |
 | PCIe 当前链路速率 | struct | Ring0(PCI 配置空间) | 管理员+Ring0 | Derived | 需内核驱动；MVP 降级 `NotImplemented`（Q8-A，v0.2 评估驱动） |
 | BIOS 厂商/版本/日期 | string | SmBios | 无 | Exact | 类型 0；日期取 `08h` 的字符串（不是 BCD），`MM/DD/YYYY` 整理成 `YYYY-MM-DD`，其他格式原样展示（M2 已实现） |
-| UEFI/Legacy、Secure Boot | enum/bool | WindowsApi（`GetFirmwareType`）/ Registry（`UEFISecureBootEnabled`） | 无 | Exact / Unknown | 开发机的注册表里没有 `PEFirmwareType`，所以固件类型走文档化的 API（见 §6.3.1）；以 Legacy 模式启动时 Secure Boot 降级 `NotSupported`（M2 已实现） |
+| UEFI/Legacy、Secure Boot | enum/bool | WindowsApi（`GetFirmwareType`）/ Registry（`UEFISecureBootEnabled`） | 无 | Exact / Unknown | 开发机的注册表里没有 `PEFirmwareType`，所以固件类型走文档化的 API（见 §6.3.1）；以 Legacy 模式启动时 Secure Boot 降级 `NotSupported`（M2 已实现）。固件类型是枚举，线上是 `uefi` / `legacy`，界面文字在文案资源里（v1.8） |
 | TPM 版本/状态 | string/enum | Wmi | 管理员 | Exact | security 命名空间，best-effort |
 
 **内存（FR-04）**
 
 | 字段 | 类型/单位 | 来源 | 权限 | 置信度 | 降级/备注 |
 |------|----------|------|------|--------|----------|
-| 总容量/类型/频率 | bytes/Hz | Wmi + SmBios | 无 | Exact | Type 17 |
-| 物理内存总量 / 可用物理内存 | bytes | WindowsApi | 无 | Exact | `GlobalMemoryStatusEx`；M1 已实现 |
-| 插槽映射 | struct | SmBios | 无 | Exact | DeviceLocator，映射错位标注 |
-| 品牌/颗粒/容量 | string/bytes | SmBios + StaticDb | 无 | Derived | — |
-| 通道模式 | enum | SmBios(启发式) / Ring0(MC 寄存器) | 无（推断值）/ 管理员+Ring0（权威值） | Estimated | MVP 提供按已插条数与插槽布局的启发式推断（标注「推断」，可能误判）；权威值需内核驱动，v0.2 评估 |
+| 物理内存总量 / 可用物理内存 | bytes | WindowsApi | 无 | Exact | `GlobalMemoryStatusEx`；M1 已实现。它比各根内存条的容量之和略小：开发机装了 32 GiB，系统看到的是 31.19 GiB，差额是被硬件保留的部分 |
+| 内存类型 | enum | SmBios | 无 | Exact | 类型 17 的 `12h`（规范表 78），收了 SDRAM、DDR～DDR5、LPDDR～LPDDR5；各根不一致或有读不出的 → `Unknown`，固件没有内存设备记录 → `NotSupported`。M2 已实现 |
+| 等效速率 | 次/秒（MT/s） | SmBios | 无 | Exact / Estimated | 类型 17 的配置速率（`20h`，规范 2.7 起必有；更早的固件用 `15h` 的速率代替），即 FR-04 的「等效频率」，以传输次数计，不换算成 Hz。各根相同时 Exact；不一致时系统按最慢的一根运行，取最小值并标 Estimated；有读不出的 → `Unknown`。M2 已实现 |
+| 通道模式 | enum | SmBios(启发式) / Ring0(MC 寄存器) | 无（推断值）/ 管理员+Ring0（权威值） | Estimated | 启发式（M2 已实现）：每根内存条的通道名（`11h`）都可用时，不同的通道名有几个就是几通道；通道名不可用时按已插条数猜（1 单、2 双、3 三）；只按条数分不清「四通道各一根」和「双通道各插两根」，这时给 `Unknown`。FR-04 注明可能误判；权威值需内核驱动，v0.2 评估 |
+| 内存插槽数量 / 插槽列表 | int / struct[] | SmBios | 无 | Exact | 数量取类型 16 的内存设备数（没有类型 16 时数类型 17 的条数）。列表每个插槽一项（规范要求空插槽也报告一条类型 17），含位置（`10h`）、通道（`11h`）、已插 / 空置（`0Ch` 的容量为 0 即空置）。开发机的固件给两个通道里的插槽起的名字相同（`DIMM 0` / `DIMM 1`），所以位置与通道是两个字段，列表里两者都显示。M2 已实现 |
+| 内存条列表 | struct[] | SmBios | 无 | Exact | 每根已安装的内存条一项：位置、通道、容量（字节；放不进 `0Ch` 时读 `1Ch` 的扩展容量）、配置速率、类型、配置电压、模组厂（`17h`）、型号（`1Ah`）、序列号（`18h`，敏感）。颗粒厂商仍要料号解码（best-effort，未实现）。M2 已实现 |
 | 时序 CL-tRCD-tRP-tRAS | int[] | Ring0(SPD/MC) | 管理员+Ring0 | Derived | SMBus 读取，需内核驱动；MVP 降级 `NotImplemented`（Q8-A，v0.2 评估驱动）（R3） |
-| 电压 | V | Ring0(SPD) | 管理员+Ring0 | Derived | SMBus 读取；MVP 降级 `NotImplemented`（Q8-A，v0.2 评估驱动） |
+| 电压（配置电压） | mV | SmBios（`26h`，规范 2.8 起）/ Ring0(SPD) | 无 / 管理员+Ring0 | Exact / Derived | 配置电压是固件报告的开机电压，标准用户可读，M2 已实现（开发机 1100 mV）；SPD 里各档位的电压与 XMP/EXPO 档的电压要读 SMBus，MVP 降级 `NotImplemented`（Q8-A，v0.2 评估驱动） |
 | SPD JEDEC/XMP/EXPO | struct | Ring0(SMBus/I2C) | 管理员+Ring0 | Derived | 需内核驱动；MVP 降级 `NotImplemented`（Q8-A，v0.2 评估驱动）（R3） |
 | 实时占用 | bytes | WindowsApi | 无 | Exact | 由「可用物理内存」换算，不需要 Pdh（M1 已实现） |
 
@@ -767,9 +786,9 @@ struct FieldValue<T> {
 
 | 权限级 | 覆盖字段/模块 | 主要来源 | 未提权行为 |
 |--------|--------------|---------|-----------|
-| **无需提权（默认）** | CPU 基础/缓存/指令集/拓扑、主板/BIOS、内存容量/插槽、GPU 型号/显存/显示器、NVMe SMART、网络、电池、OS/软件、外设 | CPUID / WMI / 注册表 / SetupAPI / DXGI / WlanAPI / BatteryIoctl / NVMe IOCTL | 正常显示 |
+| **无需提权（默认）** | CPU 基础/缓存/指令集/拓扑、主板/BIOS、内存容量/类型/速率/插槽映射/配置电压、GPU 型号/显存/显示器、NVMe SMART、网络、电池、OS/软件、外设 | CPUID / WMI / 注册表 / SetupAPI / DXGI / WlanAPI / BatteryIoctl / NVMe IOCTL | 正常显示 |
 | **需管理员 ①（提权即可读）** | SATA SMART/温度、TPM、部分 Intel GPU 监控 | ATA pass-through / WMI security 命名空间 / IGCL | 字段 `PermissionDenied`，锁图标 + 提权引导（§8.3.2），其余字段不受影响 |
-| **需管理员+Ring0 ②（提权不够，需内核驱动）** | 内存 SPD/XMP/EXPO/时序/电压、通道模式权威值、实时封装功耗、PCIe 当前链路速率 | SMBus / SMN / PCI 配置空间（MSR 等） | Q8 已确认 A：MVP 降级 `NotImplemented`，**不显示提权引导**（提权无济于事）；v0.2 评估签名驱动后解锁 |
+| **需管理员+Ring0 ②（提权不够，需内核驱动）** | 内存 SPD/XMP/EXPO/时序/各档位电压、通道模式权威值、实时封装功耗、PCIe 当前链路速率 | SMBus / SMN / PCI 配置空间（MSR 等） | Q8 已确认 A：MVP 降级 `NotImplemented`，**不显示提权引导**（提权无济于事）；v0.2 评估签名驱动后解锁 |
 
 **厂商 GPU 监控权限补充**：NVML（NVIDIA）用户态可读占用/温度/频率；ADLX（AMD）监控用户态、超频需管理员；IGCL（Intel）部分计数器需管理员。未提权时按 `PermissionDenied` / `Unavailable` 降级，不阻塞其他 GPU 字段。
 
@@ -806,5 +825,6 @@ struct FieldValue<T> {
 | 2026-12-10 | v1.5 | M1 首轮实施回写（范围没有变，Q9–Q11 仍是待确认）。新增 §6.3.1 验证结论：S1 包体基线成立（二进制含内嵌前端 3.39 MB；安装包待 CI 实测）；S2 自绘标题栏不需要降级（双击最大化、标题栏按钮、单实例已实测；Win11 贴靠布局悬停菜单不可用；拖动 / 贴靠 / Alt+Tab / 跨 DPI 待人工确认）；S3 NVMe 温度无提权可读已确认，SATA 因开发机没有 SATA 设备而未验证；S9 驱动可行性初步评估（须企业主体 + EV 证书 + 微软签名，建议不写入 v0.2 的承诺范围）。字段字典对齐实现：`Source` 增加 `WindowsApi`；CPU 型号置信度补 Unknown、核心数来源改为 WindowsApi；内存补「物理内存总量 / 可用物理内存」一行，实时占用改走 WindowsApi；OS 拆出产品名 / 版本 / 内部版本号、系统架构、设备名 / 当前登录用户（敏感）三行。identifier 待办注明当前用的是占位值 |
 | 2026-12-10 | v1.6 | M2 起步：显卡模块（FR-05 的型号、厂商、PCI 设备标识、显存容量四项）端到端打通，在开发机上读到两块显卡。数据契约补充「列表型模块」的约定（§8.2.1）：多块同类硬件的 `data` 是数组，每项单独受契约检查；契约样例的 `schemaVersion` 升到 2。GPU 字段表对齐实现（厂商表目前只收三家、设备标识、显存拆成两个字段）。M1 补漏：CI 接入 npm 与 cargo 依赖审计（NFR-21b，npm 当前 0 漏洞）；S2 增加真实输入脚本，拖动阶段尚未跑完；Alt+Tab 条件以窗口样式确认；开发机显示器为 3840×2160 / 150% |
 | 2026-12-11 | v1.7 | M2：主板 / BIOS 模块端到端打通（FR-03 的主板厂商、型号、版本、序列号，BIOS 厂商、版本、发布日期，固件类型、安全启动共九项），开发机上读到八项，主板「版本」是占位串所以显示「无法识别」。NFR-24 落地第一批录制样本：真机 SMBIOS 表脱敏后入库（`fixtures/smbios/`），脱敏与解析写在同一处，并有测试检查样本仍是脱敏形态（§8.2.1）；样本纠正了类型 0 发布日期的偏移（`08h` 是字符串编号，不是 BCD，见 §6.3.1）。字段表对齐实现：主板与 BIOS 字段只走 SmBios；固件类型改走 `GetFirmwareType`；Legacy 启动时 Secure Boot 降级 `NotSupported`。前端：布尔值显示成「是 / 否」，`Unknown` 的说明文案补上「固件或系统没有给出有效的值」，摘要页加主板卡片并改为 2×2 布局，契约样例 `schemaVersion` 升到 3。验证：冒烟测试扩到 22 项并可对运行中的应用重复执行，报告不再输出敏感字段的值；新增关闭检查脚本 `npm run smoke:close`；记录一次未复现的「关窗后进程残留」作为待观察项。新增 Q12（整机厂商 / 型号），待确认（范围没有变） |
+| 2026-12-15 | v1.8 | M2：内存模块端到端打通（FR-04 的插槽映射、内存条清单、内存类型、等效速率、通道模式推断、配置电压），开发机上与 WMI 逐项一致（2 根 × 16 GiB、DDR5、6000 MT/s、1100 mV、双通道）。范围没有变，Q9–Q12 仍是待确认；以下是实现带来的澄清与对齐。① 电压分两种：配置电压由固件写在 SMBIOS 类型 17 里，标准用户可读，MVP 已实现；SPD 各档位的电压仍属 ②类（FR-04 注、§5.5.3、§8.2.2、§8.3.1、R3 同步）。② FR-04 的「等效频率」在实现里是**等效速率**（类型 17 的配置速率，以 MT/s 计），不换算成 Hz，实时内存时钟频率 MVP 不读。数据契约补充「嵌套列表字段」（插槽 `memory_slot`、内存条 `memory_module`，列表项逐项受契约检查）与「枚举值」（固件类型、内存类型、通道模式、插槽状态：线上是 camelCase 字符串，文案键 `value.<枚举>.<取值>`），`Unit` 增加 `Millivolt`、`TransferPerSecond`；固件类型由字符串改成枚举，契约样例 `schemaVersion` 升到 4。内存字段表按实现重写，偏移取自规范表 72 / 76 / 78 并与 WMI 交叉验证（§6.3.1）。更正脱敏规则：整机结构没有资产标签字段（`08h` 起是 UUID），此前多遮了一条、没有漏遮；录制样本重录，加入四条内存设备结构。CI 核对：运行 #5 的四个作业（前端、Rust、依赖审计、打包）全部通过，`cargo audit` 在 CI 上跑通，NSIS 安装包已产出；安装包的体积仍未读取，按未验证对待。验证：冒烟测试 23 项、关闭检查 10/10、正式包 3.41 MB；深色 / 浅色主题与中 / 英文排版截图核对 |
 
 > 注：本表「版本」为**文档修订号**，与 §3 的**产品版本号**（v0.1 MVP / v0.2 传感器监控 / v0.3 性能测试…）相互独立、互不对应。

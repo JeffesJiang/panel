@@ -46,7 +46,7 @@ export const en: typeof zhCN = {
     },
     memory: {
       title: "Memory",
-      description: "Physical memory capacity and usage",
+      description: "Physical memory capacity, type, speed and what occupies each slot",
     },
     os: {
       title: "Operating system",
@@ -71,6 +71,13 @@ export const en: typeof zhCN = {
     moduleUnavailable: "This module could not be read",
     viewDetails: "View details",
     itemOf: "{{name}} {{index}}",
+    // The name of one item in a list (used for group headings), separate from the list field's name:
+    // English nouns have plurals.
+    items: {
+      memory_slot: "Slot",
+      memory_module: "Module",
+    },
+    emptyList: "Nothing to list",
     comingSoon: "This module is not ready yet",
     comingSoonDetail: "It is planned for {{milestone}}. Its icon lights up when it arrives.",
     skipToContent: "Skip to content",
@@ -94,7 +101,29 @@ export const en: typeof zhCN = {
     memory: {
       total_physical: "Total physical memory",
       available_physical: "Available physical memory",
+      memory_type: "Memory type",
+      speed: "Effective speed",
+      channel_mode: "Channel mode",
+      slot_count: "Memory slots",
+      slots: "Slots",
+      modules: "Modules",
       timing: "Timings",
+    },
+    memory_slot: {
+      locator: "Location",
+      bank: "Channel",
+      state: "State",
+    },
+    memory_module: {
+      locator: "Location",
+      bank: "Channel",
+      capacity: "Capacity",
+      speed: "Speed",
+      memory_type: "Type",
+      voltage: "Voltage",
+      manufacturer: "Manufacturer",
+      part_number: "Part number",
+      serial_number: "Serial number",
     },
     os: {
       name: "Edition",
@@ -121,6 +150,36 @@ export const en: typeof zhCN = {
       bios_date: "BIOS release date",
       firmware_type: "Firmware type",
       secure_boot: "Secure Boot",
+    },
+  },
+  // Enum values. Keys are `value.<enum>.<value>`; which field uses which enum is in `lib/hal/types.ts` (`ENUM_FIELDS`).
+  value: {
+    firmwareType: {
+      uefi: "UEFI",
+      legacy: "Legacy BIOS",
+    },
+    memoryType: {
+      sdram: "SDRAM",
+      ddr: "DDR",
+      ddr2: "DDR2",
+      ddr3: "DDR3",
+      ddr4: "DDR4",
+      ddr5: "DDR5",
+      lpddr: "LPDDR",
+      lpddr2: "LPDDR2",
+      lpddr3: "LPDDR3",
+      lpddr4: "LPDDR4",
+      lpddr5: "LPDDR5",
+    },
+    channelMode: {
+      single: "Single-channel",
+      dual: "Dual-channel",
+      triple: "Triple-channel",
+      quad: "Quad-channel",
+    },
+    memorySlotState: {
+      populated: "Installed",
+      empty: "Empty",
     },
   },
   state: {

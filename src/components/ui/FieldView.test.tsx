@@ -61,6 +61,27 @@ describe("FieldView：有值", () => {
     render(<FieldView field={field({ value: false })} />);
     expect(screen.getByText("否")).toBeInTheDocument();
   });
+
+  it("枚举值按字段显示成文案，可信度标注照常", () => {
+    render(
+      <FieldView
+        field={field({ value: "dual", confidence: "estimated" })}
+        fieldId="memory.channel_mode"
+      />,
+    );
+    expect(screen.getByText("双通道")).toBeInTheDocument();
+    expect(screen.getByText("估算值")).toBeInTheDocument();
+  });
+
+  it("不知道字段是哪个枚举时，枚举值按原始取值显示", () => {
+    render(<FieldView field={field({ value: "dual" })} />);
+    expect(screen.getByText("dual")).toBeInTheDocument();
+  });
+
+  it("文案还没跟上的枚举取值显示原始取值，不显示文案键", () => {
+    render(<FieldView field={field({ value: "ddr6" })} fieldId="memory.memory_type" />);
+    expect(screen.getByText("ddr6")).toBeInTheDocument();
+  });
 });
 
 describe("FieldView：没值", () => {
@@ -114,6 +135,8 @@ describe("单位", () => {
     ["watt", 65, "65 W"],
     ["percent", 45.5, "45.5 %"],
     ["hertz", 3_800_000_000, "3.80 GHz"],
+    ["transferPerSecond", 5_600_000_000, "5600 MT/s"],
+    ["millivolt", 1100, "1.1 V"],
   ])("%s 按单位显示", (unit, value, text) => {
     render(<FieldView field={field({ value, unit })} />);
     expect(screen.getByText(text)).toBeInTheDocument();

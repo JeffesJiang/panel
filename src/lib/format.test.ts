@@ -50,6 +50,17 @@ describe("formatValue", () => {
     expect(formatValue(450, "milliwattHour", "en")).toBe("450 mWh");
   });
 
+  it("内存速率按 MT/s 显示，不加千位分隔", () => {
+    expect(formatValue(5_600_000_000, "transferPerSecond", "en")).toBe("5600 MT/s");
+    expect(formatValue(12_000_000_000, "transferPerSecond", "zh-CN")).toBe("12000 MT/s");
+  });
+
+  it("电压以毫伏计时，上到一伏之后换成 V", () => {
+    expect(formatValue(1100, "millivolt", "en")).toBe("1.1 V");
+    expect(formatValue(1350, "millivolt", "en")).toBe("1.35 V");
+    expect(formatValue(750, "millivolt", "en")).toBe("750 mV");
+  });
+
   it("数组值用斜杠连起来（内存时序）", () => {
     expect(formatValue([16, 18, 18, 36], "none", "en")).toBe("16 / 18 / 18 / 36");
   });

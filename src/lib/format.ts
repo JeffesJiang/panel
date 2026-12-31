@@ -39,6 +39,13 @@ export function formatNumber(value: number, language: Language): string {
   return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
 }
 
+/** 每秒传输次数转成 MT/s，例如 `5600000000` → `5600`。不加千位分隔，和「DDR5-5600」的写法一致。 */
+function formatTransfers(value: number, language: Language): string {
+  return new Intl.NumberFormat(language, { useGrouping: false, maximumFractionDigits: 2 }).format(
+    value / 1e6,
+  );
+}
+
 /** 按字段的单位把一个值格式化成展示文本。 */
 export function formatValue(value: unknown, unit: Unit, language: Language): string {
   if (Array.isArray(value)) {
@@ -54,6 +61,13 @@ export function formatValue(value: unknown, unit: Unit, language: Language): str
         return `${formatNumber(value, language)} °C`;
       case "volt":
         return `${value.toFixed(3)} V`;
+      case "millivolt":
+        // 基单位是 mV，上到一伏之后换成 V 读起来更顺。
+        return value >= 1000
+          ? `${formatNumber(value / 1000, language)} V`
+          : `${formatNumber(value, language)} mV`;
+      case "transferPerSecond":
+        return `${formatTransfers(value, language)} MT/s`;
       case "watt":
         return `${formatNumber(value, language)} W`;
       case "percent":

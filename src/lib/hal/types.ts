@@ -5,7 +5,10 @@
  * 逐字段核对。
  */
 
-/** 物理单位。数值一律是基单位（字节、Hz、°C…），换算成展示单位在 `format.ts` 里做。 */
+/**
+ * 物理单位。数值一般是基单位（字节、Hz、°C…），换算成展示单位在 `format.ts` 里做；
+ * 例外是固件直接以毫单位给出的量（毫伏）和按传输次数计的速率（MT/s）。
+ */
 export type Unit =
   | "none"
   | "byte"
@@ -15,7 +18,9 @@ export type Unit =
   | "watt"
   | "percent"
   | "second"
-  | "milliwattHour";
+  | "milliwattHour"
+  | "millivolt"
+  | "transferPerSecond";
 
 /** 读取该字段所需的权限（需求文档 §8.3.1）。 */
 export type Privilege = "user" | "admin" | "adminPlusRing0";
@@ -81,9 +86,76 @@ export type CpuInfo = {
   packagePower: FieldValue<number>;
 };
 
+/*
+ * 枚举。取值是 Rust 侧序列化出来的字符串，原样照抄。
+ * 样例里出现过的每个取值都必须有文案，由 `contract.test.ts` 核对（文案键见下面的 `ENUM_FIELDS`）。
+ */
+
+/** 固件类型（`GetFirmwareType`）。 */
+export type FirmwareType = "uefi" | "legacy";
+
+/** 内存类型（SMBIOS 类型 17 的 Memory Type，规范表 78）。 */
+export type MemoryType =
+  | "sdram"
+  | "ddr"
+  | "ddr2"
+  | "ddr3"
+  | "ddr4"
+  | "ddr5"
+  | "lpddr"
+  | "lpddr2"
+  | "lpddr3"
+  | "lpddr4"
+  | "lpddr5";
+
+/** 通道模式。 */
+export type ChannelMode = "single" | "dual" | "triple" | "quad";
+
+/** 插槽里有没有内存条。 */
+export type MemorySlotState = "populated" | "empty";
+
+/** 一个内存插槽。固件为每个插槽报告一条记录，无论里面有没有内存条。 */
+export type MemorySlot = {
+  /** 位置。有些固件给每个插槽起的名字相同，要靠 `bank` 区分。 */
+  locator: FieldValue<string>;
+  /** 通道。 */
+  bank: FieldValue<string>;
+  state: FieldValue<MemorySlotState>;
+};
+
+/** 一根已安装的内存条。 */
+export type MemoryModule = {
+  /** 所在插槽的位置。 */
+  locator: FieldValue<string>;
+  /** 所在插槽的通道。 */
+  bank: FieldValue<string>;
+  capacity: FieldValue<number>;
+  /** 配置速率：开机时内存控制器实际使用的速率。 */
+  speed: FieldValue<number>;
+  memoryType: FieldValue<MemoryType>;
+  /** 配置电压。 */
+  voltage: FieldValue<number>;
+  /** 模组厂。 */
+  manufacturer: FieldValue<string>;
+  partNumber: FieldValue<string>;
+  serialNumber: FieldValue<string>;
+};
+
 export type MemoryInfo = {
   totalPhysical: FieldValue<number>;
   availablePhysical: FieldValue<number>;
+  /** 各根内存条共同的类型；不一致时无法识别。 */
+  memoryType: FieldValue<MemoryType>;
+  /** 等效速率：各根相同时直接取用，不一致时取最慢的一根（估算）。 */
+  speed: FieldValue<number>;
+  /** 通道模式，按插槽布局推断，可能误判。 */
+  channelMode: FieldValue<ChannelMode>;
+  slotCount: FieldValue<number>;
+  /** 每个插槽有没有插内存条。 */
+  slots: FieldValue<MemorySlot[]>;
+  /** 已安装的每根内存条。 */
+  modules: FieldValue<MemoryModule[]>;
+  /** 时序，依次为 CL、tRCD、tRP、tRAS。 */
   timing: FieldValue<number[]>;
 };
 
@@ -105,10 +177,48 @@ export type MotherboardInfo = {
   biosVendor: FieldValue<string>;
   biosVersion: FieldValue<string>;
   biosDate: FieldValue<string>;
-  /** `UEFI` 或 `Legacy BIOS`。 */
-  firmwareType: FieldValue<string>;
+  firmwareType: FieldValue<FirmwareType>;
   secureBoot: FieldValue<boolean>;
 };
+
+/*
+ * 两张跨语言的对照表，键都是契约里的字段 id（`<DTO 名>.<字段名>`，均为 snake_case）。
+ * Rust 侧改了 DTO 而这里没跟上时，`contract.test.ts` 会失败。
+ */
+
+/** 取值是枚举的字段 → 它属于哪个枚举，也就是文案键 `value.<枚举>` 的后半段。 */
+export const ENUM_FIELDS: Readonly<Record<string, string>> = {
+  "motherboard.firmware_type": "firmwareType",
+  "memory.memory_type": "memoryType",
+  "memory.channel_mode": "channelMode",
+  "memory_module.memory_type": "memoryType",
+  "memory_slot.state": "memorySlotState",
+};
+
+/**
+ * 值是一个列表、而且列表里每一项又是一组字段（一个 DTO）的字段 → 那个 DTO 的名字。
+ * 它也是列表项字段文案键的前缀（`fields.<DTO 名>.<字段名>`）。
+ */
+export const LIST_FIELDS: Readonly<Record<string, string>> = {
+  "memory.slots": "memory_slot",
+  "memory.modules": "memory_module",
+};
+
+/** 一个字段的值如果是上面说的那种列表，返回每一项的 DTO 名；否则是 `null`。 */
+export function nestedDto(fieldId: string, field: FieldValue<unknown>): string | null {
+  const dto = LIST_FIELDS[fieldId];
+  if (dto === undefined || !Array.isArray(field.value)) {
+    return null;
+  }
+  // 空列表也算这一类：形状只在有内容时才查得出来。
+  return field.value.length === 0 || field.value.every(isFieldBag) ? dto : null;
+}
+
+/** 一个枚举取值对应的文案键；这个字段不是枚举，或者值不是字符串时是 `null`。 */
+export function enumLabelKey(fieldId: string | undefined, value: unknown): string | null {
+  const name = fieldId === undefined ? undefined : ENUM_FIELDS[fieldId];
+  return name !== undefined && typeof value === "string" ? `value.${name}.${value}` : null;
+}
 
 export type ModuleDataMap = {
   os: OsInfo;

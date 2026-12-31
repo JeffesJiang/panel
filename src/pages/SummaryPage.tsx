@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { PageHeader } from "../components/PageHeader";
 import { RefreshButton } from "../components/RefreshButton";
@@ -8,6 +8,7 @@ import { Badge } from "../components/ui/Badge";
 import { Card, Skeleton } from "../components/ui/Card";
 import { ErrorState } from "../components/ui/Feedback";
 import { FieldView, MetaText } from "../components/ui/FieldView";
+import { useEnumLabel } from "../hooks/useEnumLabel";
 import { useLocale } from "../hooks/useLocale";
 import { useModule, useProviderName, useRefreshAll } from "../hooks/useModule";
 import { toErrorMessage } from "../lib/hal/bridge";
@@ -246,6 +247,7 @@ function count(field: FieldValue<number>, locale: Language): string {
  */
 function MotherboardSummary({ info }: { info: MotherboardInfo }) {
   const { t } = useTranslation();
+  const firmwareLabel = useEnumLabel("motherboard.firmware_type", info.firmwareType.value);
   const details: string[] = [];
   if (info.manufacturer.value !== null) {
     details.push(info.manufacturer.value);
@@ -256,8 +258,9 @@ function MotherboardSummary({ info }: { info: MotherboardInfo }) {
   if (info.biosDate.value !== null) {
     details.push(info.biosDate.value);
   }
+  // 固件类型的文案还没跟上时（前后端版本不一致），退回显示原始取值。
   if (info.firmwareType.value !== null) {
-    details.push(info.firmwareType.value);
+    details.push(firmwareLabel ?? info.firmwareType.value);
   }
 
   return (
@@ -296,6 +299,14 @@ function MemorySummary({ info }: { info: MemoryInfo }) {
     usedPercent = ((total - available) / total) * 100;
   }
 
+  // 「DDR5 · 5600 MT/s · 双通道」：哪一段没读到就省略哪一段。
+  const specs: ReadonlyArray<readonly [id: string, field: FieldValue<unknown>]> = [
+    ["memory.memory_type", info.memoryType],
+    ["memory.speed", info.speed],
+    ["memory.channel_mode", info.channelMode],
+  ];
+  const shown = specs.filter(([, field]) => field.value !== null);
+
   return (
     <div className="flex flex-col gap-3 p-4">
       <FieldView field={info.totalPhysical} />
@@ -320,6 +331,16 @@ function MemorySummary({ info }: { info: MemoryInfo }) {
             {t("summary.memoryAvailable", { size: formatBytes(available) })}
           </MetaText>
         </>
+      )}
+      {shown.length > 0 && (
+        <MetaText>
+          {shown.map(([id, field], index) => (
+            <Fragment key={id}>
+              {index > 0 && " · "}
+              <FieldView field={field} fieldId={id} />
+            </Fragment>
+          ))}
+        </MetaText>
       )}
     </div>
   );

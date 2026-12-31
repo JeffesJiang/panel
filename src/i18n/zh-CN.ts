@@ -47,7 +47,7 @@ export const zhCN = {
     },
     memory: {
       title: "内存",
-      description: "物理内存的容量与使用情况",
+      description: "物理内存的容量、类型、速率与插槽占用情况",
     },
     os: {
       title: "操作系统",
@@ -72,6 +72,12 @@ export const zhCN = {
     moduleUnavailable: "这个模块暂时读不到数据",
     viewDetails: "查看详情",
     itemOf: "{{name}} {{index}}",
+    // 列表里每一项的名称（分组标题用），和列表字段的名称分开：英文名词有单复数。
+    items: {
+      memory_slot: "插槽",
+      memory_module: "内存条",
+    },
+    emptyList: "没有条目",
     comingSoon: "这个模块还没做好",
     comingSoonDetail: "计划在 {{milestone}} 交付。到那时导航栏里的图标会亮起来。",
     skipToContent: "跳到主要内容",
@@ -95,7 +101,29 @@ export const zhCN = {
     memory: {
       total_physical: "物理内存总量",
       available_physical: "可用物理内存",
+      memory_type: "内存类型",
+      speed: "等效速率",
+      channel_mode: "通道模式",
+      slot_count: "内存插槽数量",
+      slots: "插槽",
+      modules: "内存条",
       timing: "时序",
+    },
+    memory_slot: {
+      locator: "位置",
+      bank: "通道",
+      state: "状态",
+    },
+    memory_module: {
+      locator: "位置",
+      bank: "通道",
+      capacity: "容量",
+      speed: "速率",
+      memory_type: "类型",
+      voltage: "电压",
+      manufacturer: "厂商",
+      part_number: "型号",
+      serial_number: "序列号",
     },
     os: {
       name: "产品名",
@@ -122,6 +150,36 @@ export const zhCN = {
       bios_date: "BIOS 发布日期",
       firmware_type: "固件类型",
       secure_boot: "安全启动",
+    },
+  },
+  // 枚举取值的文案。键是 `value.<枚举名>.<取值>`，哪个字段属于哪个枚举见 `lib/hal/types.ts` 的 `ENUM_FIELDS`。
+  value: {
+    firmwareType: {
+      uefi: "UEFI",
+      legacy: "传统 BIOS（Legacy）",
+    },
+    memoryType: {
+      sdram: "SDRAM",
+      ddr: "DDR",
+      ddr2: "DDR2",
+      ddr3: "DDR3",
+      ddr4: "DDR4",
+      ddr5: "DDR5",
+      lpddr: "LPDDR",
+      lpddr2: "LPDDR2",
+      lpddr3: "LPDDR3",
+      lpddr4: "LPDDR4",
+      lpddr5: "LPDDR5",
+    },
+    channelMode: {
+      single: "单通道",
+      dual: "双通道",
+      triple: "三通道",
+      quad: "四通道",
+    },
+    memorySlotState: {
+      populated: "已安装",
+      empty: "空置",
     },
   },
   state: {

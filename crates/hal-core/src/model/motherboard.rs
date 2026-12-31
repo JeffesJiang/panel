@@ -1,7 +1,18 @@
 //! 主板与 BIOS（FR-03）。芯片组、插槽、TPM 在后续里程碑补全。
 
+use serde::{Deserialize, Serialize};
+
 use crate::field::FieldValue;
 use crate::hardware_struct;
+
+/// 固件类型，指这台机器当前以哪种方式启动。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FirmwareType {
+    Uefi,
+    /// 传统 BIOS。
+    Legacy,
+}
 
 hardware_struct! {
     /// 主板与 BIOS 信息。
@@ -27,8 +38,7 @@ hardware_struct! {
         /// BIOS 发布日期，通常是 `YYYY-MM-DD`。
         pub bios_date: FieldValue<String> =
             (Unit::None, Privilege::User, [Source::SmBios], [Confidence::Exact], false);
-        /// 固件类型：`UEFI` 或 `Legacy BIOS`，指这台机器当前以哪种方式启动。
-        pub firmware_type: FieldValue<String> =
+        pub firmware_type: FieldValue<FirmwareType> =
             (Unit::None, Privilege::User, [Source::WindowsApi], [Confidence::Exact], false);
         /// 安全启动是否开启。Legacy 模式下没有这个概念。
         pub secure_boot: FieldValue<bool> =
